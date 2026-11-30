@@ -1,0 +1,17 @@
+AGREA V3 — Installation XAMPP
+
+BASE EXISTANTE : sauvegardez la base agrea, démarrez Apache et MySQL, extrayez ce ZIP dans htdocs, puis ouvrez http://localhost/AGREA-final/AGREA+/index.php (adaptez au nom du dossier). Les colonnes address/cin et les tables community sont mises à niveau automatiquement lors de la première connexion PDO. Les données existantes sont conservées. Aucun import de migration nécessaire.
+
+NOUVELLE INSTALLATION : créez la base agrea dans phpMyAdmin et importez agrea.sql à la racine du ZIP. Ouvrez ensuite le site. Ne réimportez pas ce dump sur une base existante.
+
+Le seed ajoute une seule fois six posts, trois commentaires, trois auteurs de démonstration non accessibles par mot de passe connu, un GIF et deux vidéos de démonstration. Les administrateurs peuvent supprimer ces contenus ; ils ne sont pas recréés automatiquement. Les anciens posts sont conservés.
+
+CAPTCHA local : addition aléatoire, validation serveur, jeton à usage unique valable 5 minutes sur login et register. Ce mécanisme pédagogique ne constitue pas une protection avancée contre les bots.
+
+INSCRIPTION ET EMAIL : les nouveaux comptes doivent confirmer leur adresse avec un code à six chiffres avant de pouvoir se connecter. Le numéro de téléphone est optionnel et n'est pas vérifié par SMS. Copiez config/notifications.local.example.php en config/notifications.local.php et remplissez AGREA_BASE_URL et AGREA_MAIL_FROM. Le fichier local est ignoré par Git : ne le publiez pas et n'envoyez jamais ses secrets par message.
+
+GMAIL/XAMPP : activez la validation en deux étapes Google et créez un App Password (pas le mot de passe normal). Dans C:\xampp\sendmail\sendmail.ini, configurez smtp_server=smtp.gmail.com, smtp_port=587, smtp_ssl=auto, auth_username=votre-adresse@gmail.com, auth_password=APP_PASSWORD et force_sender=votre-adresse@gmail.com. Dans php.ini, définissez sendmail_path = "\"C:\xampp\sendmail\sendmail.exe\" -t" et sendmail_from = votre-adresse@gmail.com. Mettez la même adresse dans AGREA_MAIL_FROM du fichier local, puis redémarrez Apache. Les codes email expirent en 10 minutes ; les liens de récupération expirent en une heure et ne fonctionnent qu'une fois.
+
+GIF et vidéos : un fichier par publication, MP4/WebM/GIF, limite applicative 12 Mo. Si nécessaire, régler upload_max_filesize=12M et post_max_size=16M dans php.ini XAMPP et max_allowed_packet=32M dans MySQL, puis redémarrer. Les paramètres serveur peuvent imposer une limite inférieure.
+
+Tests effectués auparavant : syntaxe PHP, test unitaire CAPTCHA local et intégrité ZIP. Pas de serveur MySQL/PDO MySQL disponible dans l'environnement de préparation : tester l'installation, la configuration Gmail et le parcours complet sous XAMPP.

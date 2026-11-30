@@ -19,9 +19,11 @@ A PHP web platform to manage farms, track tree types and connect an agricultural
 ## Features
 
 **For every user**
-- Register with an account type (Farmer, Client, Employee, Supplier, Expert) and log in securely
+- Register with an account type (Farmer, Client, Employee, Supplier, Expert), verify email with a one-time code, and log in securely
+- Recover a forgotten password with a time-limited, one-use email link
+- Passwords require at least 8 characters, including uppercase, lowercase, a digit, and a symbol; the forms show a live strength meter
 - Profile page with picture upload (JPG, PNG, WEBP, max 2 MB) and editable details
-- Community space (navigation ready for future posts and discussions)
+- Community space: publish posts (with categories), comment, like, edit/delete your own content
 
 **For farmers**
 - Create, edit and delete farms (name, location, area in hectares)
@@ -34,7 +36,7 @@ A PHP web platform to manage farms, track tree types and connect an agricultural
 - Manage any user's farms and tree types
 
 **UI/UX**
-- Modern, responsive interface built on the AGREA green palette
+- Responsive interface with refreshed account flows and consistent AGREA green styling
 - Animated login/register screen, collapsible mobile sidebar, animated stat counters
 - Respects the user's reduced-motion setting
 
@@ -57,7 +59,9 @@ AGREA/
 ├── create_admin.php          # One-time admin account setup (CLI / localhost only)
 ├── config/
 │   ├── database.php          # PDO connection
-│   └── session.php           # Session setup + CSRF helpers
+│   ├── session.php           # Session setup + CSRF helpers
+│   ├── notifications.php     # Email delivery
+│   └── notifications.local.example.php # Local settings template; copy to notifications.local.php
 ├── controllers/
 │   ├── UserController.php    # Auth, profiles, user management
 │   ├── FarmController.php    # Farm CRUD (farmer + admin)
@@ -99,6 +103,7 @@ AGREA/
    ```
    2026_11_23_expand_user_roles.sql
    2026_11_23_create_trees_table.sql
+   2026_11_24_create_community_tables.sql
    ```
 
 4. **Configure the connection** in `config/database.php` if your credentials differ from the defaults:
@@ -120,6 +125,27 @@ AGREA/
    Default account: `admin@agrea.com` / `00000000`. **Change this password after your first login.**
 
 8. **Open the app** at `http://localhost/AGREA/`. The login page is the default page.
+
+### Email verification and password recovery
+
+New accounts verify their email with a six-digit code before they can sign in. Phone numbers are optional contact details; SMS verification is currently disabled. Copy `config/notifications.local.example.php` to `config/notifications.local.php`, then set `AGREA_BASE_URL` and `AGREA_MAIL_FROM` there. That local file is ignored by Git; do not commit it. The example URL assumes the app is installed at `C:\xampp\htdocs\AGREA-final\AGREA+`.
+
+Email verification codes and password-reset links use PHP `mail()`. For Gmail, create a Google App Password (not your regular Gmail password), then configure XAMPP's `sendmail.ini` for `smtp.gmail.com`, port `587`, TLS/STARTTLS, and SMTP authentication with your Gmail address and App Password. In `php.ini`, enable the XAMPP `sendmail.exe` path for `sendmail_path`, set `sendmail_from` to the same Gmail address, and restart Apache. Never put the App Password in project source or send it in chat.
+
+Typical `sendmail.ini` values (use your own address/App Password):
+
+```ini
+smtp_server=smtp.gmail.com
+smtp_port=587
+smtp_ssl=auto
+auth_username=your-address@gmail.com
+auth_password=GOOGLE_APP_PASSWORD
+force_sender=your-address@gmail.com
+```
+
+In `php.ini`, set `sendmail_path = "\"C:\xampp\sendmail\sendmail.exe\" -t"` and `sendmail_from = your-address@gmail.com`. Then restart Apache.
+
+Keep the Gmail App Password out of source control. Email verification codes expire after 10 minutes and allow at most five guesses. Existing accounts remain verified during the automatic database upgrade.
 
 ## Database
 
@@ -165,9 +191,11 @@ All pages go through `index.php?action=<name>`.
 
 | Action | Description | Access |
 |--------|-------------|--------|
-| `login` (default), `register` | Authentication | Public |
+| `login` (default), `register`, `verifyAccount`, `verifyEmail`, `resendVerification` | Authentication and email verification | Public / pending account |
+| `forgotPassword`, `resetPassword` | Password recovery | Public |
 | `profile`, `editProfile`, `logout` | Own account (admins see the dashboard on `profile`) | Logged in |
-| `community` | Community space | Logged in |
+| `community`, `createPost`, `editPost`, `deletePost`, `toggleLike`, `addComment`, `deleteComment` | Community posts, comments and likes | Logged in |
+| `adminCommunity` | Community moderation | Admin |
 | `farms`, `farm`, `saveFarm`, `deleteFarm` | Own farms | Farmer, Admin |
 | `saveTree`, `deleteTree` | Own farm trees | Farmer, Admin |
 | `users`, `editUser`, `deleteUser` | User management | Admin |
@@ -177,6 +205,9 @@ All pages go through `index.php?action=<name>`.
 ## Security
 
 - Passwords hashed with `password_hash()` and verified with `password_verify()`
+- New accounts require a one-use, six-digit email confirmation code; login is blocked until the email is verified
+- Verification and password-reset tokens are stored as hashes and expire; phone codes allow at most five guesses
+- Password reset links are single-use and expire after one hour
 - Prepared statements (PDO) for all queries
 - CSRF token required on every POST request, checked centrally in `index.php`
 - Session cookies set to `HttpOnly` and `SameSite=Lax`, session ID regenerated at login
@@ -199,9 +230,8 @@ Typeface: [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+San
 
 ## Roadmap
 
-- Community posts and discussions
 - Admin reports and platform settings (placeholders already on the dashboard)
-- Login rate limiting and password reset
+- Login rate limiting
 
 ## Contributing
 
@@ -213,3 +243,16 @@ Typeface: [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+San
 ## License
 
 Add a license of your choice (for example MIT) before publishing.
+
+## AGREA upgrade — User & Community
+
+For a fresh database import `agrea.sql`, then apply the existing migrations in `AGREA+/database/migrations` as needed (community tables must exist), then run `2026_11_25_upgrade.sql` once. Existing database: back up first; run only missing migrations. PHP needs PDO MySQL, fileinfo and mbstring. Configure `config/database.php`. Use PHP 8+ and MySQL/MariaDB; set upload_max_filesize=12M, post_max_size=16M, max_allowed_packet at least 16M in your local configuration (Apache/XAMPP may require php.ini changes and restart). Open AGREA+/index.php.
+
+To install six sample posts (including two locally generated educational MP4 title-card videos), run `php seed_community.php` from AGREA+ after an admin exists. The script is CLI-only and avoids duplicate demo posts. These are demonstrations, not real farm footage.
+
+User: phone validation, optional private address and Tunisian CIN (8 digits), masked CIN in profile; admin can edit the fields. CIN is stored in the database in plaintext, so restrict database access and do not collect real CIN in a classroom demo. Session expires server-side after 30 minutes of inactivity on the next request. Community: MP4/WebM upload up to 12 MB, authenticated playback, existing likes/comments/edit/delete, administrator can feature/unfeature posts and preview videos. Videos are stored in the database and deleted with posts. Animated hero, hover transitions and reduced-motion support. Video seeking may be limited because the endpoint serves complete files, not HTTP ranges.
+
+Validation: PHP syntax checks only in this environment; no MySQL server/PDO MySQL extension available here. Test registration, profile edit, admin edit, idle expiration, video upload/playback, feature/unfeature, and deletion using XAMPP before submission.
+
+## V3 installation
+See INSTALLATION.txt. Existing databases are automatically upgraded and seeded once; do not manually re-import the original dump.
