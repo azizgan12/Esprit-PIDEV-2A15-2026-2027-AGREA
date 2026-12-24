@@ -1,0 +1,110 @@
+<?php
+$agreaAction = $_GET["action"] ?? "";
+$agreaRole = $_SESSION["role"] ?? "";
+$agreaName = $_SESSION["name"] ?? "";
+$agreaInitial = $agreaName !== "" ? strtoupper(substr($agreaName, 0, 1)) : "A";
+
+$agreaIsActive = static function (array $actions) use ($agreaAction): string {
+    return in_array($agreaAction, $actions, true) ? " active" : "";
+};
+?>
+<div class="sidebar-backdrop"></div>
+<header class="app-sidebar" id="app-sidebar">
+    <button class="sidebar-toggle" type="button" aria-label="Open navigation" aria-controls="app-navigation" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+        </svg>
+    </button>
+
+    <a class="sidebar-brand" href="index.php?action=home">
+        <span class="brand-mark"><img src="assets/images/logo/AGREA.png" alt="AGREA logo" onerror="this.replaceWith(document.createTextNode('A'))"></span>
+        <span class="brand-text">AGREA<small>Grow greener</small></span>
+    </a>
+
+    <nav id="app-navigation" aria-label="Main navigation">
+        <a class="<?= trim($agreaIsActive(["home"])) ?>" href="index.php?action=home">
+            <span class="nav-emoji" aria-hidden="true">🏠</span>
+            <span>Home</span>
+        </a>
+        <a class="<?= trim($agreaIsActive(["community", "createPost", "editPost", "deletePost", "toggleLike", "addComment", "deleteComment"])) ?>" href="index.php?action=community">
+            <span class="nav-emoji" aria-hidden="true">👥</span>
+            <span>Community</span>
+        </a>
+        <a class="<?= trim($agreaIsActive(["plantDoctor", "plantScan", "plantScanSave"])) ?>" href="index.php?action=plantDoctor">
+            <span class="nav-emoji" aria-hidden="true">🌿</span>
+            <span>Plant Doctor</span>
+        </a>
+        <a class="<?= trim($agreaIsActive(["equipment", "equipmentSave", "equipmentItem"])) ?>" href="index.php?action=equipment">
+            <span class="nav-emoji" aria-hidden="true">🛠️</span>
+            <span>Equipment</span>
+        </a>
+        <a class="<?= trim($agreaIsActive(["shop", "productSave", "cart", "cartAdd", "cartUpdate", "checkout", "myOrders", "sellerOrders", "orderStatus"])) ?>" href="index.php?action=shop">
+            <span class="nav-emoji" aria-hidden="true">🛒</span>
+            <span>Farm Shop</span>
+        </a>
+        <a class="<?= trim($agreaIsActive(["training"])) ?>" href="index.php?action=training">
+            <span class="nav-emoji" aria-hidden="true">🎓</span>
+            <span>Farmer Training</span>
+        </a>
+        <a class="<?= trim($agreaIsActive(["complaints"])) ?>" href="index.php?action=complaints">
+            <span class="nav-emoji" aria-hidden="true">💬</span>
+            <span>My Complaints</span>
+        </a>
+        <?php if (in_array($agreaRole, ["farmer", "admin"], true)): ?>
+            <a class="<?= trim($agreaIsActive(["farms", "farm", "saveFarm", "saveTree"])) ?>" href="index.php?action=farms">
+                <span class="nav-emoji" aria-hidden="true">🌱</span>
+                <span>My Farms</span>
+            </a>
+        <?php endif; ?>
+        <?php if ($agreaRole === "admin"): ?>
+            <a class="<?= trim($agreaIsActive(["users", "editUser", "adminUserFarms", "adminSaveFarm", "adminFarmTrees", "adminSaveTrees"])) ?>" href="index.php?action=users">
+                <span class="nav-emoji" aria-hidden="true">👤</span>
+                <span>Users</span>
+            </a>
+            <a class="<?= trim($agreaIsActive(["adminCommunity"])) ?>" href="index.php?action=adminCommunity">
+                <span class="nav-emoji" aria-hidden="true">🛡️</span>
+                <span>Moderation</span>
+            </a>
+            <a class="<?= trim($agreaIsActive(["adminComplaints"])) ?>" href="index.php?action=adminComplaints">
+                <span class="nav-emoji" aria-hidden="true">📨</span>
+                <span>Complaint Management</span>
+            </a>
+            <a class="<?= trim($agreaIsActive(["adminTraining"])) ?>" href="index.php?action=adminTraining">
+                <span class="nav-emoji" aria-hidden="true">📚</span>
+                <span>Training Management</span>
+            </a>
+            <a class="<?= trim($agreaIsActive(["adminReports"])) ?>" href="index.php?action=adminReports">
+                <span class="nav-emoji" aria-hidden="true">📊</span>
+                <span>Reports</span>
+            </a>
+            <a class="<?= trim($agreaIsActive(["adminAuditLogs"])) ?>" href="index.php?action=adminAuditLogs">
+                <span class="nav-emoji" aria-hidden="true">🧾</span>
+                <span>Administrator Activity</span>
+            </a>
+            <a class="<?= trim($agreaIsActive(["platformSettings"])) ?>" href="index.php?action=platformSettings">
+                <span class="nav-emoji" aria-hidden="true">⚙️</span>
+                <span>Platform Settings</span>
+            </a>
+        <?php endif; ?>
+    </nav>
+
+    <?php $agreaLanguageInSidebar = true; require __DIR__ . "/language_switcher.php"; unset($agreaLanguageInSidebar); ?>
+
+    <details class="account-menu">
+        <summary aria-label="Open account menu">
+            <span class="avatar account-avatar"><?= htmlspecialchars($agreaInitial, ENT_QUOTES, "UTF-8") ?></span>
+            <span class="account-summary-text">
+                <strong><?= htmlspecialchars($agreaName, ENT_QUOTES, "UTF-8") ?></strong>
+                <small><?= htmlspecialchars(ucfirst($agreaRole), ENT_QUOTES, "UTF-8") ?></small>
+            </span>
+            <svg class="account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"/>
+            </svg>
+        </summary>
+        <div class="account-dropdown">
+            <a class="<?= trim($agreaIsActive(["profile"])) ?>" href="index.php?action=profile"><span aria-hidden="true">👤</span>My Profile</a>
+            <a class="<?= trim($agreaIsActive(["editProfile"])) ?>" href="index.php?action=editProfile"><span aria-hidden="true">✏️</span>Edit Profile</a>
+            <a class="account-logout" href="index.php?action=logout"><span aria-hidden="true">🚪</span>Log out</a>
+        </div>
+    </details>
+</header>
