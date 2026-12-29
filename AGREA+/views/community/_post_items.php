@@ -33,6 +33,9 @@
                     <div class="post-author">
                         <strong data-no-translate><?= cm_e($post["name"]) ?></strong>
                         <span class="role"><?= cm_e(ucfirst($post["role"])) ?></span>
+                        <?php $postKarma = (int)($karmaMap[(int)$post["user_id"]] ?? 0); ?>
+                        <?php if ($postKarma > 0): ?><span class="rd-karma" title="Karma">⭐ <?= $postKarma ?></span><?php endif; ?>
+                        <?php if (cm_karma_badge($postKarma) !== ""): ?><span class="rd-badge"><?= cm_e(cm_karma_badge($postKarma)) ?></span><?php endif; ?>
                         <small>
                             <?= cm_e(cm_time_ago($post["age_seconds"], $post["created_at"])) ?>
                             <?php if (!empty($post["updated_at"])): ?> · edited<?php endif; ?>
@@ -56,6 +59,8 @@
 
                 <div class="post-actions rd-actions">
                     <a class="rd-action" href="index.php?action=post&amp;id=<?= $postId ?>">Open post →</a>
+                    <button type="button" class="rd-action rd-save<?= !empty($post["saved"]) ? " is-on" : "" ?>" data-save-post="<?= $postId ?>" aria-pressed="<?= !empty($post["saved"]) ? "true" : "false" ?>"><?= !empty($post["saved"]) ? "Saved" : "Save" ?></button>
+                    <a class="rd-action rd-share" href="#" data-share-post="<?= $postId ?>">Share</a>
                     <?php if ($isOwner || $isAdmin): ?>
                         <div class="post-owner-actions">
                             <?php if ($isOwner): ?>
@@ -72,6 +77,12 @@
                     <?php endif; ?>
                 </div>
 
+                <div class="rd-awards">
+                    <?php foreach (["helpful" => "🌱 Helpful", "expert" => "🧠 Expert", "thanks" => "❤️ Thanks"] as $awardKey => $awardLabel): ?>
+                        <button type="button" class="rd-award<?= !empty($post["my_awards"][$awardKey]) ? " is-on" : "" ?>" data-award="<?= $awardKey ?>" data-award-post="<?= $postId ?>"><?= $awardLabel ?> <span class="rd-award-count"><?= (int)($post["awards"][$awardKey] ?? 0) ?></span></button>
+                    <?php endforeach; ?>
+                </div>
+
                 <details class="post-comments"<?= $openPost === $postId ? " open" : "" ?>>
                     <summary>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -79,35 +90,20 @@
                     </summary>
 
                     <div data-paginate data-paginate-start="last">
-                    <?php foreach ($comments as $comment):
-                        $canDeleteComment = $isAdmin
-                            || (int)$comment["user_id"] === $currentUserId
-                            || $isOwner;
+                    <?php
+                    $commentCtx = [
+                        "post_id" => $postId,
+                        "post_owner" => (int)$post["user_id"],
+                        "is_admin" => $isAdmin,
+                        "me" => $currentUserId,
+                        "category" => $category,
+                        "page" => $page,
+                        "return_post" => false,
+                        "best_comment_id" => (int)($post["best_comment_id"] ?? 0),
+                        "karma" => $karmaMap,
+                    ];
+                    echo cm_render_comments($comments, $commentCtx);
                     ?>
-                        <div class="comment">
-                            <?= cm_avatar($comment, "avatar avatar-sm") ?>
-                            <div class="comment-body">
-                                <div class="comment-meta">
-                                    <strong data-no-translate><?= cm_e($comment["name"]) ?></strong>
-                                    <span class="role"><?= cm_e(ucfirst($comment["role"])) ?></span>
-                                    <small><?= cm_e(cm_time_ago($comment["age_seconds"], $comment["created_at"])) ?></small>
-                                </div>
-                                <p data-no-translate><?= nl2br(cm_e($comment["content"])) ?></p>
-                                <button type="button" class="rd-clike<?= !empty($comment["liked"]) ? " is-on" : "" ?>" data-comment-like="<?= (int)$comment["comment_id"] ?>" aria-pressed="<?= !empty($comment["liked"]) ? "true" : "false" ?>">
-                                    <span aria-hidden="true">▲</span> <span class="rd-clike-count"><?= (int)($comment["like_count"] ?? 0) ?></span>
-                                </button>
-                            </div>
-                            <?php if ($canDeleteComment): ?>
-                                <form method="post" action="index.php?action=deleteComment" onsubmit="return confirm('Delete this comment?')" novalidate>
-                                    <?= csrf_field() ?>
-                                    <input type="hidden" name="comment_id" value="<?= (int)$comment["comment_id"] ?>">
-                                    <input type="hidden" name="category_filter" value="<?= cm_e($category) ?>">
-                                    <input type="hidden" name="page" value="<?= (int)$page ?>">
-                                    <button class="text-danger" type="submit" aria-label="Delete comment">Delete</button>
-                                </form>
-                            <?php endif; ?>
-                        </div>
-                <?php endforeach; ?>
                     </div>
 
                     <form class="comment-form" method="post" action="index.php?action=addComment" novalidate>

@@ -216,6 +216,30 @@ switch ($action) {
         $controller->likeComment();
         break;
 
+    case "savePost":
+        require_once "controllers/CommunityController.php";
+        $controller = new CommunityController();
+        $controller->savePost();
+        break;
+
+    case "awardPost":
+        require_once "controllers/CommunityController.php";
+        $controller = new CommunityController();
+        $controller->awardPost();
+        break;
+
+    case "bestAnswer":
+        require_once "controllers/CommunityController.php";
+        $controller = new CommunityController();
+        $controller->bestAnswer();
+        break;
+
+    case "savedPosts":
+        require_once "controllers/CommunityController.php";
+        $controller = new CommunityController();
+        $controller->savedPosts();
+        break;
+
     case "createPost":
         require_once "controllers/CommunityController.php";
         $controller = new CommunityController();

@@ -4401,3 +4401,72 @@ html[data-theme="dark"] .rd-related a { color: #D7E7DD; }
 .rd-load-btn:hover { border-color: var(--light); background: var(--mint); }
 .rd-load-more.is-loading .rd-load-btn { opacity: .55; }
 .rd-load-more.is-loading .rd-load-btn::after { content: " …"; }
+
+
+/* ==========================================================================
+   AGREA — Community: karma, awards, saves, search, threaded replies
+   ========================================================================== */
+.rd-karma { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: #FFF4D6; color: #8A6512; font-size: 10.5px; font-weight: 800; border: 0; }
+.rd-badge { padding: 1px 8px; border-radius: 999px; background: #E7F3E7; color: #2F7A45; font-size: 10.5px; font-weight: 800; }
+.rd-awards { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.rd-award { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #FAFCF9; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all .15s ease; }
+.rd-award:hover { color: var(--forest); border-color: var(--light); }
+.rd-award.is-on { background: #E7F3E7; border-color: #B9DDBE; color: #2F7A45; }
+.rd-award-count { font-variant-numeric: tabular-nums; opacity: .8; }
+.rd-save.is-on { color: #2F7A45; }
+.rd-actions-2 { border-top: 0 !important; padding-top: 4px !important; margin-top: 4px !important; }
+.rd-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rd-search { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--white); overflow: hidden; }
+.rd-search input[type="search"] { border: 0; outline: none; background: transparent; font: inherit; font-size: 12.5px; padding: 8px 12px; width: 230px; min-width: 130px; color: var(--ink); margin: 0; box-shadow: none; }
+.rd-search button { border: 0; background: transparent; padding: 8px 12px; cursor: pointer; font-size: 13px; line-height: 1; }
+.rd-search-info { margin: 2px 0 4px; font-size: 12px; color: var(--muted); }
+.rd-search-info a { color: var(--green); font-weight: 700; }
+.rd-comment-wrap { border-top: 1px solid var(--line); padding-top: 10px; }
+.rd-comment-wrap:first-child { border-top: 0; padding-top: 0; }
+.rd-comment-wrap.is-reply { border-top: 0; padding-top: 0; margin: 8px 0 0 26px; padding-left: 12px; border-left: 2px solid var(--line); }
+.rd-comment-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.rd-comment-foot form { margin: 0; }
+.rd-comment.is-best { background: #F4FAF3; border-radius: 12px; padding: 10px; margin: 4px 0; box-shadow: inset 0 0 0 1px #CDE3CE; }
+.rd-best-badge { padding: 1px 8px; border-radius: 999px; background: #2F7A45; color: #fff; font-size: 10px; font-weight: 800; }
+.rd-best-btn { border: 0; background: transparent; color: var(--green); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; padding: 2px 6px; border-radius: 8px; }
+.rd-best-btn:hover { background: var(--mint); }
+.rd-reply-details { display: inline-block; }
+.rd-reply-details > summary { list-style: none; cursor: pointer; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.rd-reply-details > summary::-webkit-details-marker { display: none; }
+.rd-reply-details > summary:hover { background: var(--mint); color: var(--forest); }
+.rd-reply-details[open] > summary { color: var(--forest); }
+.rd-reply-form { display: flex; gap: 6px; margin: 6px 0 2px; }
+.rd-reply-form input { flex: 1; }
+.rd-trending-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: trend; }
+.rd-trending-list li { display: grid; gap: 1px; counter-increment: trend; }
+.rd-trending-list li a { font-size: 12.5px; font-weight: 700; color: var(--ink); text-decoration: none; line-height: 1.3; }
+.rd-trending-list li a:hover { color: var(--forest); }
+.rd-trending-list li a::before { content: counter(trend) ". "; color: var(--green); }
+.rd-trending-list li span { font-size: 10.5px; color: var(--muted); }
+.rd-page-title { margin: 4px 0 16px; font-size: 24px; letter-spacing: -.02em; color: var(--forest); }
+.rd-saved-list { display: grid; gap: 14px; }
+html[data-theme="dark"] .rd-search input[type="search"] { color: #D7E7DD; }
+html[data-theme="dark"] .rd-award { background: #10231A; }
+
+
+/* ==========================================================================
+   AGREA — Community: visual polish
+   ========================================================================== */
+.rd-card { transition: transform .18s ease, box-shadow .2s ease, border-color .2s ease; }
+.rd-card:hover { box-shadow: 0 18px 40px rgba(20, 48, 35, .10); }
+.rd-card:has(.featured-label) { border-color: #E6DFC4; }
+.rd-card:has(.featured-label)::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; border-radius: 12px 0 0 12px; background: linear-gradient(180deg, #E0B84A, #B98E28); }
+.rd-card { position: relative; }
+.rd-comment-wrap { animation: rd-fade .25s ease both; }
+@keyframes rd-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.rd-arrow { transition: background .15s ease, color .15s ease, transform .1s ease; }
+.rd-arrow:active { transform: scale(.9); }
+.rd-award { transition: background .15s ease, color .15s ease, border-color .15s ease, transform .1s ease; }
+.rd-award:active { transform: scale(.96); }
+.rd-award.is-on { box-shadow: 0 2px 8px rgba(47, 122, 69, .14); }
+.rd-badge { box-shadow: 0 2px 6px rgba(47, 122, 69, .12); }
+.com-hero-art span { animation: rd-float 5s ease-in-out infinite; }
+.com-hero-art span:nth-child(2) { animation-delay: .8s; }
+.com-hero-art span:nth-child(3) { animation-delay: 1.6s; }
+.com-hero-art span:nth-child(4) { animation-delay: 2.4s; }
+@keyframes rd-float { 50% { transform: translateY(-5px); } }

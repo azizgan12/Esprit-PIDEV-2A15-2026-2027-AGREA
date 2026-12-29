@@ -24,11 +24,11 @@ class CommunityController
 
     public function __construct()
     {
-        // Reddit-style votes: post_likes = upvotes, post_downvotes = downvotes.
+        // Reddit-style tables: votes, comment likes, saves, awards, replies, best answer.
         try {
             require_once __DIR__ . "/../config/database.php";
-            $database = new Database();
-            $database->connect()->exec("
+            $setup = (new Database())->connect();
+            $setup->exec("
                 CREATE TABLE IF NOT EXISTS post_downvotes (
                     post_id INT NOT NULL,
                     user_id INT NOT NULL,
@@ -36,7 +36,7 @@ class CommunityController
                     PRIMARY KEY (post_id, user_id)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             ");
-            $database->connect()->exec("
+            $setup->exec("
                 CREATE TABLE IF NOT EXISTS comment_likes (
                     comment_id INT NOT NULL,
                     user_id INT NOT NULL,
@@ -44,8 +44,31 @@ class CommunityController
                     PRIMARY KEY (comment_id, user_id)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             ");
+            $setup->exec("
+                CREATE TABLE IF NOT EXISTS post_saves (
+                    post_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (post_id, user_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+            $setup->exec("
+                CREATE TABLE IF NOT EXISTS post_awards (
+                    post_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    award VARCHAR(20) NOT NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (post_id, user_id, award)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+            try {
+                $setup->exec("ALTER TABLE comments ADD COLUMN IF NOT EXISTS parent_id INT NULL DEFAULT NULL");
+            } catch (Throwable $ignored) {}
+            try {
+                $setup->exec("ALTER TABLE posts ADD COLUMN IF NOT EXISTS best_comment_id INT NULL DEFAULT NULL");
+            } catch (Throwable $ignored) {}
         } catch (Throwable $error) {
-            error_log("AGREA community votes: " . $error->getMessage());
+            error_log("AGREA community setup: " . $error->getMessage());
         }
         $database = new Database();
         $this->pdo = $database->connect();
@@ -176,12 +199,15 @@ class CommunityController
         $currentUserId = (int)$_SESSION["user_id"];
         $isAdmin = $this->isAdmin();
 
-        $sort = (string)($_GET["sort"] ?? "new");
-        if (!in_array($sort, ["new", "top", "discussed"], true)) {
-            $sort = "new";
+        $sort = (string)($_GET["sort"] ?? "hot");
+        if (!in_array($sort, ["hot", "new", "top", "discussed"], true)) {
+            $sort = "hot";
         }
+        $q = trim((string)($_GET["q"] ?? ""));
         $categoryCounts = [];
         $topMembers = [];
+        $karmaMap = [];
+        $trending = [];
 
         if ($tablesReady) {
             $category = $_GET["category"] ?? "";
@@ -195,8 +221,14 @@ class CommunityController
                 $where = "WHERE p.category = ?";
                 $params[] = $category;
             }
+            if ($q !== "") {
+                $where .= ($where === "" ? " WHERE " : " AND ")
+                    . "(p.content LIKE ? OR u.name LIKE ? OR EXISTS (SELECT 1 FROM comments cq WHERE cq.post_id = p.post_id AND cq.content LIKE ?))";
+                $like = "%" . $q . "%";
+                array_push($params, $like, $like, $like);
+            }
 
-            $countStmt = $this->pdo->prepare("SELECT COUNT(*) FROM posts p $where");
+            $countStmt = $this->pdo->prepare("SELECT COUNT(*) FROM posts p JOIN users u ON u.user_id = p.user_id $where");
             $countStmt->execute($params);
             $total = (int)$countStmt->fetchColumn();
 
@@ -216,6 +248,7 @@ class CommunityController
             $limit = self::PER_PAGE;
 
             $sql = "SELECT p.post_id, p.user_id, p.category, p.content, p.pinned, p.video_mime, p.created_at, p.updated_at,
+                           p.best_comment_id,
                            TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS age_seconds,
                            u.name, u.role, u.profile_picture,
                            (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS like_count,
@@ -232,7 +265,9 @@ class CommunityController
                         ? "p.pinned DESC, like_count DESC, comment_count DESC, p.created_at DESC"
                         : ($sort === "discussed"
                             ? "p.pinned DESC, comment_count DESC, like_count DESC, p.created_at DESC"
-                            : "p.pinned DESC, p.created_at DESC, p.post_id DESC")) . "
+                            : ($sort === "hot"
+                                ? "p.pinned DESC, ((like_count - downvotes) / POW(TIMESTAMPDIFF(HOUR, p.created_at, NOW()) + 2, 1.5)) DESC, p.created_at DESC"
+                                : "p.pinned DESC, p.created_at DESC, p.post_id DESC"))) . "
                     LIMIT $limit OFFSET $offset";
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute(array_merge([$currentUserId, $currentUserId], $params));
@@ -273,6 +308,74 @@ class CommunityController
                     $commentsByPost[(int)$comment["post_id"]][] = $comment;
                 }
             }
+
+            $savedIds = [];
+            $awardsByPost = [];
+            $myAwards = [];
+            if ($posts) {
+                $pageIds = array_map(static fn($p) => (int)$p["post_id"], $posts);
+                $inPage = implode(",", array_fill(0, count($pageIds), "?"));
+
+                $savedStmt = $this->pdo->prepare("SELECT post_id FROM post_saves WHERE user_id = ? AND post_id IN ($inPage)");
+                $savedStmt->execute(array_merge([$currentUserId], $pageIds));
+                foreach ($savedStmt->fetchAll(PDO::FETCH_COLUMN) as $savedId) {
+                    $savedIds[(int)$savedId] = true;
+                }
+
+                $awardStmt = $this->pdo->prepare("SELECT post_id, award, COUNT(*) AS n FROM post_awards WHERE post_id IN ($inPage) GROUP BY post_id, award");
+                $awardStmt->execute($pageIds);
+                foreach ($awardStmt->fetchAll() as $row) {
+                    $awardsByPost[(int)$row["post_id"]][$row["award"]] = (int)$row["n"];
+                }
+
+                $mineStmt = $this->pdo->prepare("SELECT post_id, award FROM post_awards WHERE user_id = ? AND post_id IN ($inPage)");
+                $mineStmt->execute(array_merge([$currentUserId], $pageIds));
+                foreach ($mineStmt->fetchAll() as $row) {
+                    $myAwards[(int)$row["post_id"]][$row["award"]] = true;
+                }
+
+                foreach ($posts as &$postRow) {
+                    $postRow["saved"] = isset($savedIds[(int)$postRow["post_id"]]);
+                    $postRow["awards"] = $awardsByPost[(int)$postRow["post_id"]] ?? [];
+                    $postRow["my_awards"] = $myAwards[(int)$postRow["post_id"]] ?? [];
+                }
+                unset($postRow);
+
+                $authorIds = [];
+                foreach ($posts as $postRow) {
+                    $authorIds[(int)$postRow["user_id"]] = true;
+                }
+                foreach ($commentsByPost as $commentList) {
+                    foreach ($commentList as $commentRow) {
+                        $authorIds[(int)$commentRow["user_id"]] = true;
+                    }
+                }
+                if ($authorIds) {
+                    $inAuthors = implode(",", array_fill(0, count($authorIds), "?"));
+                    $karmaStmt = $this->pdo->prepare("
+                        SELECT u.user_id,
+                               (SELECT COUNT(*) FROM post_likes l JOIN posts p ON p.post_id = l.post_id WHERE p.user_id = u.user_id)
+                             + (SELECT COUNT(*) FROM comment_likes cl JOIN comments c ON c.comment_id = cl.comment_id WHERE c.user_id = u.user_id)
+                             - (SELECT COUNT(*) FROM post_downvotes d JOIN posts p ON p.post_id = d.post_id WHERE p.user_id = u.user_id) AS karma
+                        FROM users u WHERE u.user_id IN ($inAuthors)
+                    ");
+                    $karmaStmt->execute(array_keys($authorIds));
+                    foreach ($karmaStmt->fetchAll() as $row) {
+                        $karmaMap[(int)$row["user_id"]] = (int)$row["karma"];
+                    }
+                }
+            }
+
+            $trending = $this->pdo->query("
+                SELECT p.post_id, p.content, p.category, u.name,
+                       ((SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id)
+                        - (SELECT COUNT(*) FROM post_downvotes d WHERE d.post_id = p.post_id)) AS score,
+                       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comments
+                FROM posts p JOIN users u ON u.user_id = p.user_id
+                WHERE p.created_at >= NOW() - INTERVAL 7 DAY
+                ORDER BY score DESC, comments DESC, p.created_at DESC
+                LIMIT 5
+            ")->fetchAll();
         }
 
         if (($_GET["partial"] ?? "") === "feed") {
@@ -488,6 +591,7 @@ class CommunityController
 
         $stmt = $this->pdo->prepare("
             SELECT p.post_id, p.user_id, p.category, p.content, p.pinned, p.video_mime, p.created_at, p.updated_at,
+                   p.best_comment_id,
                    TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS age_seconds,
                    u.name, u.role, u.profile_picture,
                    (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS like_count,
@@ -508,7 +612,7 @@ class CommunityController
         }
 
         $commentsStmt = $this->pdo->prepare("
-            SELECT c.comment_id, c.post_id, c.user_id, c.content, c.created_at,
+            SELECT c.comment_id, c.post_id, c.user_id, c.content, c.parent_id, c.created_at,
                    TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS age_seconds,
                    u.name, u.role, u.profile_picture,
                    (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.comment_id) AS like_count,
@@ -519,6 +623,43 @@ class CommunityController
         ");
         $commentsStmt->execute([$currentUserId, $postId]);
         $comments = $commentsStmt->fetchAll();
+
+        $karmaMap = [];
+        $commentAuthors = [];
+        foreach ($comments as $commentRow) {
+            $commentAuthors[(int)$commentRow["user_id"]] = true;
+        }
+        $commentAuthors[(int)$post["user_id"]] = true;
+        $inAuthors = implode(",", array_fill(0, count($commentAuthors), "?"));
+        $karmaStmt = $this->pdo->prepare("
+            SELECT u.user_id,
+                   (SELECT COUNT(*) FROM post_likes l JOIN posts p ON p.post_id = l.post_id WHERE p.user_id = u.user_id)
+                 + (SELECT COUNT(*) FROM comment_likes cl JOIN comments c ON c.comment_id = cl.comment_id WHERE c.user_id = u.user_id)
+                 - (SELECT COUNT(*) FROM post_downvotes d JOIN posts p ON p.post_id = d.post_id WHERE p.user_id = u.user_id) AS karma
+            FROM users u WHERE u.user_id IN ($inAuthors)
+        ");
+        $karmaStmt->execute(array_keys($commentAuthors));
+        foreach ($karmaStmt->fetchAll() as $row) {
+            $karmaMap[(int)$row["user_id"]] = (int)$row["karma"];
+        }
+
+        $awardsByPost = [];
+        $myAwards = [];
+        $aw = $this->pdo->prepare("SELECT award, COUNT(*) AS n FROM post_awards WHERE post_id = ? GROUP BY award");
+        $aw->execute([$postId]);
+        foreach ($aw->fetchAll() as $row) {
+            $awardsByPost[$row["award"]] = (int)$row["n"];
+        }
+        $aw = $this->pdo->prepare("SELECT award FROM post_awards WHERE post_id = ? AND user_id = ?");
+        $aw->execute([$postId, $currentUserId]);
+        foreach ($aw->fetchAll(PDO::FETCH_COLUMN) as $award) {
+            $myAwards[$award] = true;
+        }
+        $sv = $this->pdo->prepare("SELECT COUNT(*) FROM post_saves WHERE post_id = ? AND user_id = ?");
+        $sv->execute([$postId, $currentUserId]);
+        $post["saved"] = (int)$sv->fetchColumn() > 0;
+        $post["awards"] = $awardsByPost;
+        $post["my_awards"] = $myAwards;
 
         $relatedStmt = $this->pdo->prepare("
             SELECT p.post_id, p.content, p.category, u.name,
@@ -587,6 +728,159 @@ class CommunityController
         $this->backToFeed((int)$comment["post_id"], true);
     }
 
+    /** Save / unsave a post (bookmark), AJAX or form. */
+    public function savePost()
+    {
+        $this->requireLogin();
+        $this->requirePostMethod();
+
+        $postId = (int)($_POST["post_id"] ?? 0);
+        $userId = (int)$_SESSION["user_id"];
+        $isAjax = ($_SERVER["HTTP_X_REQUESTED_WITH"] ?? "") === "fetch";
+
+        if (!$this->findPost($postId)) {
+            if ($isAjax) {
+                http_response_code(404);
+                header("Content-Type: application/json; charset=utf-8");
+                echo json_encode(["error" => "This post no longer exists."]);
+                exit;
+            }
+            $this->backToFeed();
+        }
+
+        $exists = $this->pdo->prepare("SELECT COUNT(*) FROM post_saves WHERE post_id = ? AND user_id = ?");
+        $exists->execute([$postId, $userId]);
+        $saved = (int)$exists->fetchColumn() > 0;
+
+        if ($saved) {
+            $this->pdo->prepare("DELETE FROM post_saves WHERE post_id = ? AND user_id = ?")->execute([$postId, $userId]);
+            $saved = false;
+        } else {
+            $this->pdo->prepare("INSERT IGNORE INTO post_saves (post_id, user_id) VALUES (?, ?)")->execute([$postId, $userId]);
+            $saved = true;
+        }
+
+        if ($isAjax) {
+            header("Content-Type: application/json; charset=utf-8");
+            echo json_encode(["ok" => true, "saved" => $saved]);
+            exit;
+        }
+        if (!empty($_POST["return_post"])) {
+            header("Location: index.php?action=post&id=" . $postId);
+            exit;
+        }
+        $this->backToFeed($postId);
+    }
+
+    /** Give or remove an award (helpful / expert / thanks) on a post. */
+    public function awardPost()
+    {
+        $this->requireLogin();
+        $this->requirePostMethod();
+
+        $postId = (int)($_POST["post_id"] ?? 0);
+        $award = (string)($_POST["award"] ?? "");
+        $userId = (int)$_SESSION["user_id"];
+        $allowed = ["helpful", "expert", "thanks"];
+        $isAjax = ($_SERVER["HTTP_X_REQUESTED_WITH"] ?? "") === "fetch";
+
+        if (!$this->findPost($postId) || !in_array($award, $allowed, true)) {
+            if ($isAjax) {
+                http_response_code(400);
+                header("Content-Type: application/json; charset=utf-8");
+                echo json_encode(["error" => "Invalid award."]);
+                exit;
+            }
+            $this->backToFeed();
+        }
+
+        $exists = $this->pdo->prepare("SELECT COUNT(*) FROM post_awards WHERE post_id = ? AND user_id = ? AND award = ?");
+        $exists->execute([$postId, $userId, $award]);
+        if ((int)$exists->fetchColumn() > 0) {
+            $this->pdo->prepare("DELETE FROM post_awards WHERE post_id = ? AND user_id = ? AND award = ?")->execute([$postId, $userId, $award]);
+        } else {
+            $this->pdo->prepare("INSERT IGNORE INTO post_awards (post_id, user_id, award) VALUES (?, ?, ?)")->execute([$postId, $userId, $award]);
+        }
+
+        if ($isAjax) {
+            $stmt = $this->pdo->prepare("SELECT award, COUNT(*) AS n FROM post_awards WHERE post_id = ? GROUP BY award");
+            $stmt->execute([$postId]);
+            $counts = [];
+            foreach ($stmt->fetchAll() as $row) {
+                $counts[$row["award"]] = (int)$row["n"];
+            }
+            $mine = $this->pdo->prepare("SELECT award FROM post_awards WHERE post_id = ? AND user_id = ?");
+            $mine->execute([$postId, $userId]);
+            header("Content-Type: application/json; charset=utf-8");
+            echo json_encode(["ok" => true, "counts" => $counts, "mine" => array_values($mine->fetchAll(PDO::FETCH_COLUMN))]);
+            exit;
+        }
+        $this->backToFeed($postId);
+    }
+
+    /** Mark (or unmark) the best answer of a post — post owner or admin. */
+    public function bestAnswer()
+    {
+        $this->requireLogin();
+        $this->requirePostMethod();
+
+        $postId = (int)($_POST["post_id"] ?? 0);
+        $commentId = (int)($_POST["comment_id"] ?? 0);
+        $post = $this->findPost($postId);
+        if (!$post) {
+            $this->backToFeed();
+        }
+        if (!$this->isAdmin() && (int)$post["user_id"] !== (int)$_SESSION["user_id"]) {
+            $this->flash("error", "Only the author of the post can pick the best answer.");
+            header("Location: index.php?action=post&id=" . $postId);
+            exit;
+        }
+        $stmt = $this->pdo->prepare("SELECT comment_id FROM comments WHERE comment_id = ? AND post_id = ?");
+        $stmt->execute([$commentId, $postId]);
+        if ($stmt->fetchColumn()) {
+            if ((int)($post["best_comment_id"] ?? 0) === $commentId) {
+                $this->pdo->prepare("UPDATE posts SET best_comment_id = NULL WHERE post_id = ?")->execute([$postId]);
+            } else {
+                $this->pdo->prepare("UPDATE posts SET best_comment_id = ? WHERE post_id = ?")->execute([$commentId, $postId]);
+            }
+        }
+        header("Location: index.php?action=post&id=" . $postId . "#comments");
+        exit;
+    }
+
+    /** The posts the user saved. */
+    public function savedPosts()
+    {
+        $this->requireLogin();
+        $currentUserId = (int)$_SESSION["user_id"];
+        $categories = self::CATEGORIES;
+        $isAdmin = $this->isAdmin();
+        $posts = [];
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT p.post_id, p.user_id, p.category, p.content, p.pinned, p.video_mime, p.created_at, p.updated_at,
+                       TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS age_seconds,
+                       u.name, u.role, u.profile_picture,
+                       (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS like_count,
+                       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count,
+                       (SELECT COUNT(*) FROM post_downvotes d WHERE d.post_id = p.post_id) AS downvotes,
+                       EXISTS(SELECT 1 FROM post_likes l2 WHERE l2.post_id = p.post_id AND l2.user_id = ?) AS liked,
+                       EXISTS(SELECT 1 FROM post_downvotes d2 WHERE d2.post_id = p.post_id AND d2.user_id = ?) AS disliked,
+                       p.best_comment_id
+                FROM post_saves s
+                JOIN posts p ON p.post_id = s.post_id
+                JOIN users u ON u.user_id = p.user_id
+                WHERE s.user_id = ?
+                ORDER BY s.created_at DESC
+            ");
+            $stmt->execute([$currentUserId, $currentUserId, $currentUserId]);
+            $posts = $stmt->fetchAll();
+        } catch (Throwable $error) {
+            $posts = [];
+        }
+        require __DIR__ . "/../views/community/saved.php";
+    }
+
     public function toggleLike()
     {
         $this->requireLogin();
@@ -621,6 +915,14 @@ class CommunityController
 
         $postId = (int)($_POST["post_id"] ?? 0);
         $content = trim($_POST["content"] ?? "");
+        $parentId = (int)($_POST["parent_id"] ?? 0);
+        if ($parentId > 0) {
+            $parentStmt = $this->pdo->prepare("SELECT comment_id FROM comments WHERE comment_id = ? AND post_id = ?");
+            $parentStmt->execute([$parentId, $postId]);
+            if (!$parentStmt->fetchColumn()) {
+                $parentId = 0;
+            }
+        }
 
         if (!$this->findPost($postId)) {
             $this->flash("error", "This post no longer exists.");
@@ -634,8 +936,13 @@ class CommunityController
         } else {
             $comment = new Comment($postId, (int)$_SESSION["user_id"], $content);
             $this->pdo->prepare(
-                "INSERT INTO comments (post_id, user_id, content) VALUES (?, ?, ?)"
-            )->execute([$comment->getPostId(), $comment->getUserId(), $comment->getContent()]);
+                "INSERT INTO comments (post_id, user_id, content, parent_id) VALUES (?, ?, ?, ?)"
+            )->execute([
+                $comment->getPostId(),
+                $comment->getUserId(),
+                $comment->getContent(),
+                $parentId > 0 ? $parentId : null,
+            ]);
         }
 
         $this->backToFeed($postId, true);

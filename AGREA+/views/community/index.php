@@ -54,9 +54,11 @@
                     </a>
                 <?php endforeach; ?>
             </div>
-            <div class="com-side-card com-side-tip">
-                <strong>House rules</strong>
-                <span>Be useful, stay kind, no spam. Posts are visible to every AGREA member.</span>
+            <div class="com-side-card">
+                <a class="com-community<?= (($_GET["action"] ?? "") === "savedPosts") ? " is-active" : "" ?>" href="index.php?action=savedPosts">
+                    <span class="com-community-icon" aria-hidden="true">🔖</span>
+                    <span class="com-community-name">Saved posts</span>
+                </a>
             </div>
         </aside>
 
@@ -85,14 +87,26 @@
         </div>
     </form>
 
-    <nav class="com-sort" aria-label="Sort posts">
-        <?php
-        $sortBase = "index.php?action=community" . ($category !== "" ? "&amp;category=" . urlencode($category) : "");
-        foreach (["new" => "New", "top" => "Top", "discussed" => "Discussed"] as $sortKey => $sortLabel):
-        ?>
-            <a class="<?= $sort === $sortKey ? "is-active" : "" ?>" href="<?= $sortBase ?>&amp;sort=<?= $sortKey ?>"><?= $sortLabel ?></a>
-        <?php endforeach; ?>
-    </nav>
+    <div class="rd-toolbar">
+        <nav class="com-sort" aria-label="Sort posts">
+            <?php
+            $sortBase = "index.php?action=community" . ($category !== "" ? "&amp;category=" . urlencode($category) : "") . ($q !== "" ? "&amp;q=" . urlencode($q) : "");
+            foreach (["hot" => "🔥 Hot", "new" => "New", "top" => "Top", "discussed" => "Discussed"] as $sortKey => $sortLabel):
+            ?>
+                <a class="<?= $sort === $sortKey ? "is-active" : "" ?>" href="<?= $sortBase ?>&amp;sort=<?= $sortKey ?>"><?= $sortLabel ?></a>
+            <?php endforeach; ?>
+        </nav>
+        <form class="rd-search" method="get" action="index.php" role="search">
+            <input type="hidden" name="action" value="community">
+            <?php if ($category !== ""): ?><input type="hidden" name="category" value="<?= cm_e($category) ?>"><?php endif; ?>
+            <input type="hidden" name="sort" value="<?= cm_e($sort) ?>">
+            <input type="search" name="q" value="<?= cm_e($q) ?>" placeholder="Search posts, comments, people…" aria-label="Search the community">
+            <button type="submit" aria-label="Search">🔍</button>
+        </form>
+    </div>
+    <?php if ($q !== ""): ?>
+        <p class="rd-search-info">Results for <strong>“<?= cm_e($q) ?>”</strong> · <?= (int)$total ?> post<?= (int)$total === 1 ? "" : "s" ?> · <a href="index.php?action=community<?= $category !== "" ? "&amp;category=" . urlencode($category) : "" ?>">clear</a></p>
+    <?php endif; ?>
 
     <?php if (!$posts): ?>
         <div class="empty-state">
@@ -105,9 +119,9 @@
         <?php require __DIR__ . "/_post_items.php"; ?>
     </div>
     <?php if ($pages > 1):
-        $loadBase = "index.php?action=community" . ($category !== "" ? "&amp;category=" . urlencode($category) : "") . ($sort !== "new" ? "&amp;sort=" . urlencode($sort) : "");
+        $loadBase = "index.php?action=community" . ($category !== "" ? "&amp;category=" . urlencode($category) : "") . ($sort !== "hot" ? "&amp;sort=" . urlencode($sort) : "") . ($q !== "" ? "&amp;q=" . urlencode($q) : "");
     ?>
-        <div class="rd-load-more" id="rd-load-more" data-page="<?= (int)$page ?>" data-pages="<?= (int)$pages ?>" data-category="<?= cm_e($category) ?>" data-sort="<?= cm_e($sort) ?>">
+        <div class="rd-load-more" id="rd-load-more" data-page="<?= (int)$page ?>" data-pages="<?= (int)$pages ?>" data-category="<?= cm_e($category) ?>" data-sort="<?= cm_e($sort) ?>" data-q="<?= cm_e($q) ?>">
             <a class="rd-load-btn" href="<?= $loadBase ?>&amp;page=<?= (int)($page + 1) ?>">Load more posts</a>
         </div>
     <?php endif; ?>
@@ -115,6 +129,21 @@
     </div>
 
         <aside class="com-side com-side-right" aria-label="Community highlights">
+            <div class="com-side-card rd-trending">
+                <h3>🔥 Trending this week</h3>
+                <?php if (!$trending): ?>
+                    <p class="form-hint">Nothing trending yet.</p>
+                <?php else: ?>
+                    <ol class="rd-trending-list">
+                        <?php foreach ($trending as $item): ?>
+                            <li>
+                                <a href="index.php?action=post&amp;id=<?= (int)$item["post_id"] ?>"><?= cm_e(mb_strimwidth(trim((string)$item["content"]), 0, 64, "…")) ?></a>
+                                <span><?= (int)$item["score"] ?> votes · <?= (int)$item["comments"] ?> comments</span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ol>
+                <?php endif; ?>
+            </div>
             <div class="com-side-card">
                 <h3>Top members</h3>
                 <?php if (!$topMembers): ?>
@@ -128,10 +157,6 @@
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>
-            </div>
-            <div class="com-side-card com-side-tip">
-                <strong>Like Reddit, but for your farm</strong>
-                <span>Sort by Top to see what helped the most, or Discussed to find active conversations.</span>
             </div>
         </aside>
     </div>

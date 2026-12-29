@@ -104,7 +104,8 @@ if (mediaInput) {
     var page = parseInt(more.getAttribute("data-page") || "1", 10);
     var pages = parseInt(more.getAttribute("data-pages") || "1", 10);
     var category = more.getAttribute("data-category") || "";
-    var sort = more.getAttribute("data-sort") || "new";
+    var sort = more.getAttribute("data-sort") || "hot";
+    var q = more.getAttribute("data-q") || "";
 
     function loadNext() {
         if (loading || page >= pages) { return; }
@@ -113,6 +114,7 @@ if (mediaInput) {
         page += 1;
         var params = new URLSearchParams({ action: "community", partial: "feed", page: String(page), sort: sort });
         if (category) { params.set("category", category); }
+        if (q) { params.set("q", q); }
         fetch("index.php?" + params.toString(), {
             credentials: "same-origin",
             headers: { "X-Requested-With": "fetch" }
@@ -167,5 +169,76 @@ if (mediaInput) {
             var count = button.querySelector(".rd-clike-count");
             if (count) { count.textContent = result.count; }
         }).catch(function () {});
+    });
+})();
+
+
+/* save / awards / share (delegated) */
+(function () {
+    "use strict";
+    function csrf() {
+        var field = document.querySelector('input[name="csrf_token"]');
+        return field ? field.value : (window.AGREA_CSRF || "");
+    }
+    document.addEventListener("click", function (event) {
+        if (!event.target.closest) { return; }
+
+        var saveBtn = event.target.closest("[data-save-post]");
+        if (saveBtn) {
+            event.preventDefault();
+            var body = new URLSearchParams();
+            body.set("post_id", saveBtn.getAttribute("data-save-post"));
+            body.set("csrf_token", csrf());
+            fetch("index.php?action=savePost", {
+                method: "POST", credentials: "same-origin",
+                headers: { "X-Requested-With": "fetch" }, body: body
+            }).then(function (r) { return r.json(); }).then(function (res) {
+                if (!res || !res.ok) { return; }
+                saveBtn.classList.toggle("is-on", !!res.saved);
+                saveBtn.textContent = res.saved ? "Saved" : "Save";
+                saveBtn.setAttribute("aria-pressed", res.saved ? "true" : "false");
+            }).catch(function () {});
+            return;
+        }
+
+        var awardBtn = event.target.closest("[data-award]");
+        if (awardBtn) {
+            event.preventDefault();
+            var body2 = new URLSearchParams();
+            body2.set("post_id", awardBtn.getAttribute("data-award-post"));
+            body2.set("award", awardBtn.getAttribute("data-award"));
+            body2.set("csrf_token", csrf());
+            fetch("index.php?action=awardPost", {
+                method: "POST", credentials: "same-origin",
+                headers: { "X-Requested-With": "fetch" }, body: body2
+            }).then(function (r) { return r.json(); }).then(function (res) {
+                if (!res || !res.ok) { return; }
+                var box = awardBtn.parentNode;
+                if (!box) { return; }
+                Array.prototype.forEach.call(box.querySelectorAll("[data-award]"), function (btn) {
+                    var key = btn.getAttribute("data-award");
+                    var count = btn.querySelector(".rd-award-count");
+                    if (count) { count.textContent = (res.counts && res.counts[key]) || 0; }
+                    btn.classList.toggle("is-on", (res.mine || []).indexOf(key) !== -1);
+                });
+            }).catch(function () {});
+            return;
+        }
+
+        var shareBtn = event.target.closest("[data-share-post]");
+        if (shareBtn) {
+            event.preventDefault();
+            var id = shareBtn.getAttribute("data-share-post");
+            var url = window.location.origin + window.location.pathname + "?action=post&id=" + id;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(function () {
+                    var old = shareBtn.textContent;
+                    shareBtn.textContent = "Link copied ✓";
+                    setTimeout(function () { shareBtn.textContent = old; }, 1500);
+                }).catch(function () { window.prompt("Copy this link", url); });
+            } else {
+                window.prompt("Copy this link", url);
+            }
+        }
     });
 })();
