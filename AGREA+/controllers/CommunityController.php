@@ -36,6 +36,14 @@ class CommunityController
                     PRIMARY KEY (post_id, user_id)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             ");
+            $database->connect()->exec("
+                CREATE TABLE IF NOT EXISTS comment_likes (
+                    comment_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (comment_id, user_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
         } catch (Throwable $error) {
             error_log("AGREA community votes: " . $error->getMessage());
         }
@@ -252,17 +260,24 @@ class CommunityController
                 $cStmt = $this->pdo->prepare(
                     "SELECT c.comment_id, c.post_id, c.user_id, c.content, c.created_at,
                             TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS age_seconds,
-                            u.name, u.role, u.profile_picture
+                            u.name, u.role, u.profile_picture,
+                            (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.comment_id) AS like_count,
+                            EXISTS(SELECT 1 FROM comment_likes cl2 WHERE cl2.comment_id = c.comment_id AND cl2.user_id = ?) AS liked
                      FROM comments c
                      JOIN users u ON u.user_id = c.user_id
                      WHERE c.post_id IN ($in)
                      ORDER BY c.created_at ASC, c.comment_id ASC"
                 );
-                $cStmt->execute($ids);
+                $cStmt->execute(array_merge([$currentUserId], $ids));
                 foreach ($cStmt->fetchAll() as $comment) {
                     $commentsByPost[(int)$comment["post_id"]][] = $comment;
                 }
             }
+        }
+
+        if (($_GET["partial"] ?? "") === "feed") {
+            require __DIR__ . "/../views/community/_post_items.php";
+            exit;
         }
 
         $announcement = agrea_platform_settings($this->pdo)["announcement"];
@@ -495,12 +510,14 @@ class CommunityController
         $commentsStmt = $this->pdo->prepare("
             SELECT c.comment_id, c.post_id, c.user_id, c.content, c.created_at,
                    TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS age_seconds,
-                   u.name, u.role, u.profile_picture
+                   u.name, u.role, u.profile_picture,
+                   (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.comment_id) AS like_count,
+                   EXISTS(SELECT 1 FROM comment_likes cl2 WHERE cl2.comment_id = c.comment_id AND cl2.user_id = ?) AS liked
             FROM comments c JOIN users u ON u.user_id = c.user_id
             WHERE c.post_id = ?
             ORDER BY c.created_at ASC, c.comment_id ASC
         ");
-        $commentsStmt->execute([$postId]);
+        $commentsStmt->execute([$currentUserId, $postId]);
         $comments = $commentsStmt->fetchAll();
 
         $relatedStmt = $this->pdo->prepare("
@@ -519,6 +536,55 @@ class CommunityController
         $isOwner = (int)$post["user_id"] === $currentUserId;
 
         require __DIR__ . "/../views/community/post.php";
+    }
+
+    /** Reddit-style like on a comment (AJAX or form). */
+    public function likeComment()
+    {
+        $this->requireLogin();
+        $this->requirePostMethod();
+
+        $commentId = (int)($_POST["comment_id"] ?? 0);
+        $userId = (int)$_SESSION["user_id"];
+        $isAjax = ($_SERVER["HTTP_X_REQUESTED_WITH"] ?? "") === "fetch";
+
+        $stmt = $this->pdo->prepare("SELECT comment_id, post_id FROM comments WHERE comment_id = ?");
+        $stmt->execute([$commentId]);
+        $comment = $stmt->fetch();
+        if (!$comment) {
+            if ($isAjax) {
+                http_response_code(404);
+                header("Content-Type: application/json; charset=utf-8");
+                echo json_encode(["error" => "This comment no longer exists."]);
+                exit;
+            }
+            $this->backToFeed();
+        }
+
+        $exists = $this->pdo->prepare("SELECT COUNT(*) FROM comment_likes WHERE comment_id = ? AND user_id = ?");
+        $exists->execute([$commentId, $userId]);
+        $liked = (int)$exists->fetchColumn() > 0;
+
+        if ($liked) {
+            $this->pdo->prepare("DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?")->execute([$commentId, $userId]);
+            $liked = false;
+        } else {
+            $this->pdo->prepare("INSERT IGNORE INTO comment_likes (comment_id, user_id) VALUES (?, ?)")->execute([$commentId, $userId]);
+            $liked = true;
+        }
+
+        if ($isAjax) {
+            $count = (int)$this->pdo->query("SELECT COUNT(*) FROM comment_likes WHERE comment_id = " . (int)$commentId)->fetchColumn();
+            header("Content-Type: application/json; charset=utf-8");
+            echo json_encode(["ok" => true, "liked" => $liked, "count" => $count]);
+            exit;
+        }
+
+        if (!empty($_POST["return_post"])) {
+            header("Location: index.php?action=post&id=" . (int)$_POST["return_post"] . "#comments");
+            exit;
+        }
+        $this->backToFeed((int)$comment["post_id"], true);
     }
 
     public function toggleLike()

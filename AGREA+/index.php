@@ -210,6 +210,12 @@ switch ($action) {
         $controller->votePost();
         break;
 
+    case "likeComment":
+        require_once "controllers/CommunityController.php";
+        $controller = new CommunityController();
+        $controller->likeComment();
+        break;
+
     case "createPost":
         require_once "controllers/CommunityController.php";
         $controller = new CommunityController();

@@ -17,8 +17,8 @@
 const mediaInput = document.querySelector('input[name="video"]');
 if (mediaInput) {
   let url;
-  const preview = document.createElement('div');
-  mediaInput.closest('label').after(preview);
+  const preview = document.getElementById('composer-preview') || document.createElement('div');
+  if (!preview.parentNode) { mediaInput.closest('label').after(preview); }
   mediaInput.addEventListener('change', () => {
     if (url) URL.revokeObjectURL(url);
     preview.replaceChildren();
@@ -89,5 +89,83 @@ if (mediaInput) {
                 });
             });
         });
+    });
+})();
+
+
+/* infinite scroll: load the next page of posts when the sentinel becomes visible */
+(function () {
+    "use strict";
+    var feed = document.getElementById("com-feed");
+    var more = document.getElementById("rd-load-more");
+    if (!feed || !more) { return; }
+
+    var loading = false;
+    var page = parseInt(more.getAttribute("data-page") || "1", 10);
+    var pages = parseInt(more.getAttribute("data-pages") || "1", 10);
+    var category = more.getAttribute("data-category") || "";
+    var sort = more.getAttribute("data-sort") || "new";
+
+    function loadNext() {
+        if (loading || page >= pages) { return; }
+        loading = true;
+        more.classList.add("is-loading");
+        page += 1;
+        var params = new URLSearchParams({ action: "community", partial: "feed", page: String(page), sort: sort });
+        if (category) { params.set("category", category); }
+        fetch("index.php?" + params.toString(), {
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "fetch" }
+        }).then(function (response) { return response.text(); }).then(function (html) {
+            if (html && html.trim() !== "") {
+                var holder = document.createElement("div");
+                holder.innerHTML = html;
+                while (holder.firstChild) { feed.appendChild(holder.firstChild); }
+            }
+            more.setAttribute("data-page", String(page));
+            loading = false;
+            more.classList.remove("is-loading");
+            if (page >= pages) { more.hidden = true; }
+        }).catch(function () {
+            loading = false;
+            more.classList.remove("is-loading");
+        });
+    }
+
+    var link = more.querySelector("a");
+    if (link) {
+        link.addEventListener("click", function (event) { event.preventDefault(); loadNext(); });
+    }
+    if ("IntersectionObserver" in window) {
+        var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) { if (entry.isIntersecting) { loadNext(); } });
+        }, { rootMargin: "400px 0px" });
+        observer.observe(more);
+    }
+})();
+
+/* comment likes (delegated: works in the feed and on the post page) */
+(function () {
+    "use strict";
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest ? event.target.closest("[data-comment-like]") : null;
+        if (!button) { return; }
+        event.preventDefault();
+        var field = document.querySelector('input[name="csrf_token"]');
+        var body = new URLSearchParams();
+        body.set("comment_id", button.getAttribute("data-comment-like"));
+        body.set("csrf_token", field ? field.value : (window.AGREA_CSRF || ""));
+        fetch("index.php?action=likeComment", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "fetch" },
+            body: body
+        }).then(function (r) { return r.json(); }).then(function (result) {
+            if (!result || !result.ok) { return; }
+            button.classList.toggle("is-on", !!result.liked);
+            button.setAttribute("aria-pressed", result.liked ? "true" : "false");
+            var count = button.querySelector(".rd-clike-count");
+            if (count) { count.textContent = result.count; }
+        }).catch(function () {});
     });
 })();

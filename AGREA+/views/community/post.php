@@ -109,6 +109,9 @@ $canDelete = $isOwner || $isAdmin;
                                 <small><?= cm_e(cm_time_ago($comment["age_seconds"], $comment["created_at"])) ?></small>
                             </div>
                             <p data-no-translate><?= nl2br(cm_e($comment["content"])) ?></p>
+                            <button type="button" class="rd-clike<?= !empty($comment["liked"]) ? " is-on" : "" ?>" data-comment-like="<?= (int)$comment["comment_id"] ?>" aria-pressed="<?= !empty($comment["liked"]) ? "true" : "false" ?>">
+                                <span aria-hidden="true">▲</span> <span class="rd-clike-count"><?= (int)($comment["like_count"] ?? 0) ?></span>
+                            </button>
                         </div>
                         <?php if ($canDeleteComment): ?>
                             <form method="post" action="index.php?action=deleteComment" onsubmit="return confirm('Delete this comment?')" novalidate>
