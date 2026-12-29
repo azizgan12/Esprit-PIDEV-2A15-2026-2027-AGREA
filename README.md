@@ -16,6 +16,8 @@ A PHP web platform to manage farms, track tree types and connect an agricultural
 
 ---
 
+> 📋 **Tracker of everything completed: [DONE.md](DONE.md)** — 45 items with their commits, the checks that were run, and what is still open.
+
 ## Features
 
 **For every user**
