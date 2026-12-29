@@ -49,11 +49,10 @@ $activeSeverity = (string)($active["severity"] ?? "");
                 <span class="pd-pill is-ok">Pro · until <?= htmlspecialchars(date("d M Y", strtotime((string)$entitlement["until"])), ENT_QUOTES, "UTF-8") ?></span>
             <?php elseif ($trialLeft > 0): ?>
                 <span class="pd-pill is-warn"><?= $trialLeft ?> free analys<?= $trialLeft === 1 ? "is" : "es" ?> left</span>
-                <a class="pd-btn-dark" href="index.php?action=plantPaywall">Go Pro</a>
             <?php else: ?>
                 <span class="pd-pill is-over">Trial finished</span>
-                <a class="pd-btn-dark" href="index.php?action=plantPaywall">Go Pro</a>
             <?php endif; ?>
+            <a class="pd-btn-dark pd-go-premium" href="index.php?action=plantPaywall">Go Premium</a>
         </div>
     </header>
 
@@ -245,30 +244,69 @@ $activeSeverity = (string)($active["severity"] ?? "");
                 <?php endif; ?>
             <?php endif; ?>
 
-<?php if ($active): ?>
-                <div class="pd-sched">
-                    <div class="pd-sched-head">
-                        <strong>Treatment schedule</strong>
-                        <a href="index.php?action=plantScanPrint&amp;id=<?= (int)$active["scan_id"] ?>" target="_blank" rel="noopener">Export PDF</a>
-                    </div>
-                    <?php if (!empty($reminders)): ?>
-                        <ul class="pd-sched-list">
-                            <?php foreach ($reminders as $reminder): ?>
-                                <li class="<?= $reminder["sent_at"] ? "is-done" : "" ?>">
-                                    <time datetime="<?= htmlspecialchars($reminder["due_at"], ENT_QUOTES, "UTF-8") ?>"><?= htmlspecialchars(date("d M Y", strtotime($reminder["due_at"])), ENT_QUOTES, "UTF-8") ?></time>
-                                    <span><strong><?= htmlspecialchars($reminder["title"], ENT_QUOTES, "UTF-8") ?></strong> — <?= htmlspecialchars($reminder["body"], ENT_QUOTES, "UTF-8") ?></span>
-                                    <form class="pd-sched-done" method="post" action="index.php?action=plantReminderDone&amp;id=<?= (int)$reminder["reminder_id"] ?>&amp;scan=<?= (int)$active["scan_id"] ?>" novalidate>
-                                        <?= csrf_field() ?>
-                                        <button class="pd-rdone<?= $reminder["sent_at"] ? " is-done" : "" ?>" type="submit"><?= $reminder["sent_at"] ? "Undo" : "Done" ?></button>
-                                    </form>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php else: ?>
-                        <p class="pd-sched-empty form-hint">No reminder yet — pick a date below to add your own.</p>
+<?php if ($entitlement["can_analyze"]): ?>
+                <form class="pd-compose" method="post" enctype="multipart/form-data" action="<?= $threadUrl ?>" novalidate>
+                    <?= csrf_field() ?>
+                    <label class="pd-compose-attach" title="Attach a photo">
+                        <input type="file" name="photo" id="pd-chat-photo" accept="image/jpeg,image/png,image/webp" data-rules="<?= $active ? "" : "required|" ?>filemb:4">
+                        <span aria-hidden="true">📎</span>
+                    </label>
+                    <input class="pd-compose-input" id="pd-chat-message" name="message" type="text" autocomplete="off"
+                           placeholder="<?= $active ? "Ask a follow-up about this plant…" : "Describe the plant, then attach a photo…" ?>" data-rules="maxlen:1000">
+                    <button class="pd-compose-send" type="submit">Send</button>
+                </form>
+                <p class="pd-compose-hint" id="pd-attach-name">
+                    <?= $active ? "Photo optional — text only asks the doctor a question." : "A photo is required to open a diagnosis." ?>
+                    <?php if (!$entitlement["subscribed"]): ?>
+                        · <?= $trialLeft ?> free analys<?= $trialLeft === 1 ? "is" : "es" ?> left
                     <?php endif; ?>
+                </p>
+            <?php else: ?>
+                <div class="pd-locked">
+                    <div>
+                        <strong>Upgrade to keep going</strong>
+                        <span>Your history stays readable. A plan unlocks new photos and follow-up questions.</span>
+                    </div>
+                    <a class="pd-btn-dark" href="index.php?action=plantPaywall">See the plans</a>
+                </div>
+            <?php endif; ?>
+        </section>
+    </div>
 
-            <?php if ($active && !empty($shopSuggestions)): ?>
+    <?php if ($active): ?>
+        <section class="pd-extras" aria-label="Treatment schedule and related shop products">
+            <div class="pd-sched">
+                <div class="pd-sched-head">
+                    <strong>Treatment schedule</strong>
+                    <a href="index.php?action=plantScanPrint&amp;id=<?= (int)$active["scan_id"] ?>" target="_blank" rel="noopener">Export PDF</a>
+                </div>
+                <?php if (!empty($reminders)): ?>
+                    <ul class="pd-sched-list">
+                        <?php foreach ($reminders as $reminder): ?>
+                            <li class="<?= $reminder["sent_at"] ? "is-done" : "" ?>">
+                                <time datetime="<?= htmlspecialchars($reminder["due_at"], ENT_QUOTES, "UTF-8") ?>"><?= htmlspecialchars(date("d M Y", strtotime($reminder["due_at"])), ENT_QUOTES, "UTF-8") ?></time>
+                                <span><strong><?= htmlspecialchars($reminder["title"], ENT_QUOTES, "UTF-8") ?></strong> — <?= htmlspecialchars($reminder["body"], ENT_QUOTES, "UTF-8") ?></span>
+                                <form class="pd-sched-done" method="post" action="index.php?action=plantReminderDone&amp;id=<?= (int)$reminder["reminder_id"] ?>&amp;scan=<?= (int)$active["scan_id"] ?>" novalidate>
+                                    <?= csrf_field() ?>
+                                    <button class="pd-rdone<?= $reminder["sent_at"] ? " is-done" : "" ?>" type="submit"><?= $reminder["sent_at"] ? "Undo" : "Done" ?></button>
+                                </form>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="pd-sched-empty form-hint">No reminder yet — pick a date below to add your own.</p>
+                <?php endif; ?>
+                <form class="pd-rem-add" method="post" action="index.php?action=plantReminderAdd" novalidate>
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="scan_id" value="<?= (int)$active["scan_id"] ?>">
+                    <label for="pd-rem-date">Add a reminder</label>
+                    <input id="pd-rem-date" type="date" name="due_date" required min="<?= date("Y-m-d") ?>" max="<?= date("Y-m-d", strtotime("+2 years")) ?>" value="<?= date("Y-m-d", strtotime("+7 days")) ?>">
+                    <input type="text" name="title" maxlength="120" placeholder="Title (optional)">
+                    <input type="text" name="body" maxlength="240" placeholder="Note (optional)">
+                    <button type="submit">Add reminder</button>
+                </form>
+            </div>
+            <?php if (!empty($shopSuggestions)): ?>
                 <section class="pd-shop" aria-labelledby="pd-shop-title">
                     <div class="pd-shop-head">
                         <div>
@@ -297,47 +335,8 @@ $activeSeverity = (string)($active["severity"] ?? "");
                     </div>
                 </section>
             <?php endif; ?>
-
-                    <form class="pd-rem-add" method="post" action="index.php?action=plantReminderAdd" novalidate>
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="scan_id" value="<?= (int)$active["scan_id"] ?>">
-                        <label for="pd-rem-date">Add a reminder</label>
-                        <input id="pd-rem-date" type="date" name="due_date" required min="<?= date("Y-m-d") ?>" max="<?= date("Y-m-d", strtotime("+2 years")) ?>" value="<?= date("Y-m-d", strtotime("+7 days")) ?>">
-                        <input type="text" name="title" maxlength="120" placeholder="Title (optional)">
-                        <input type="text" name="body" maxlength="240" placeholder="Note (optional)">
-                        <button type="submit">Add reminder</button>
-                    </form>
-                </div>
-            <?php endif; ?>
-
-            <?php if ($entitlement["can_analyze"]): ?>
-                <form class="pd-compose" method="post" enctype="multipart/form-data" action="<?= $threadUrl ?>" novalidate>
-                    <?= csrf_field() ?>
-                    <label class="pd-compose-attach" title="Attach a photo">
-                        <input type="file" name="photo" id="pd-chat-photo" accept="image/jpeg,image/png,image/webp" data-rules="<?= $active ? "" : "required|" ?>filemb:4">
-                        <span aria-hidden="true">📎</span>
-                    </label>
-                    <input class="pd-compose-input" id="pd-chat-message" name="message" type="text" autocomplete="off"
-                           placeholder="<?= $active ? "Ask a follow-up about this plant…" : "Describe the plant, then attach a photo…" ?>" data-rules="maxlen:1000">
-                    <button class="pd-compose-send" type="submit">Send</button>
-                </form>
-                <p class="pd-compose-hint" id="pd-attach-name">
-                    <?= $active ? "Photo optional — text only asks the doctor a question." : "A photo is required to open a diagnosis." ?>
-                    <?php if (!$entitlement["subscribed"]): ?>
-                        · <?= $trialLeft ?> free analys<?= $trialLeft === 1 ? "is" : "es" ?> left
-                    <?php endif; ?>
-                </p>
-            <?php else: ?>
-                <div class="pd-locked">
-                    <div>
-                        <strong>Upgrade to keep going</strong>
-                        <span>Your history stays readable. A plan unlocks new photos and follow-up questions.</span>
-                    </div>
-                    <a class="pd-btn-dark" href="index.php?action=plantPaywall">See the plans</a>
-                </div>
-            <?php endif; ?>
         </section>
-    </div>
+    <?php endif; ?>
 </main>
 <script src="assets/js/validate.js?v=<?= filemtime(__DIR__ . "/../../assets/js/validate.js") ?>" defer></script>
 <script src="assets/js/pager.js?v=<?= filemtime(__DIR__ . "/../../assets/js/pager.js") ?>" defer></script>
