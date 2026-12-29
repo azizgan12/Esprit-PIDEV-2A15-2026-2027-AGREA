@@ -6,6 +6,7 @@
     <title>Farmer Training - AGREA</title>
     <link rel="icon" href="assets/images/logo/AGREA.png">
     <link rel="stylesheet" href="assets/css/style.css?v=<?= filemtime(__DIR__ . "/../../assets/css/style.css") ?>">
+    <link rel="stylesheet" href="assets/css/apple.css?v=<?= filemtime(__DIR__ . "/../../assets/css/apple.css") ?>">
 </head>
 <body>
 <?php require __DIR__ . "/../shared/sidebar.php"; ?>

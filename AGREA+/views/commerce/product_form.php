@@ -10,6 +10,7 @@ $e = function ($value): string {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $product ? "Edit product" : "Add product" ?> - AGREA</title>
     <link rel="stylesheet" href="assets/css/style.css?v=<?= filemtime(__DIR__ . "/../../assets/css/style.css") ?>">
+    <link rel="stylesheet" href="assets/css/apple.css?v=<?= filemtime(__DIR__ . "/../../assets/css/apple.css") ?>">
 </head>
 <body>
 <?php require __DIR__ . "/../shared/sidebar.php"; ?>
