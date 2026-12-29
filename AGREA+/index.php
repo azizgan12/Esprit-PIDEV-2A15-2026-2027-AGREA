@@ -14,7 +14,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !csrf_verify()) {
 
 ob_start("agrea_localize_document");
 
-$action = $_GET["action"] ?? "login";
+$action = $_GET["action"] ?? "";
+if ($action === "") {
+    $action = isset($_SESSION["user_id"]) ? "home" : "landing";
+}
 
 switch ($action) {
 
@@ -74,6 +77,14 @@ switch ($action) {
         require_once "controllers/UserController.php";
         $controller = new UserController();
         $controller->verifyApp();
+        break;
+
+    case "landing":
+        if (isset($_SESSION["user_id"])) {
+            header("Location: index.php?action=home");
+            exit;
+        }
+        require __DIR__ . "/views/frontoffice/landing.php";
         break;
 
     case "login":

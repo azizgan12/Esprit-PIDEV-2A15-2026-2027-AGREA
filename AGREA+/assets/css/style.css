@@ -4590,3 +4590,7 @@ html[data-theme="dark"] .bot-conv-open strong { color: #BFE9CB; }
 /* ghost buttons inside .farm-actions must not become white on white */
 .dashboard-heading .farm-actions a.pd-btn-ghost,
 .farm-actions a.pd-btn-ghost { color: var(--forest); }
+
+.auth-back { margin: 0 0 8px; font-size: 12px; font-weight: 700; }
+.auth-back a { color: var(--green); text-decoration: none; }
+.auth-back a:hover { text-decoration: underline; }

@@ -19,6 +19,7 @@
 
     <main class="auth-panel">
         <div class="auth-container">
+            <p class="auth-back"><a href="index.php?action=landing">← AGREA</a></p>
 
             <h1>AGREA</h1>
             <h2>Create your account</h2>
