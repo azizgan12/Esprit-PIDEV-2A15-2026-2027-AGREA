@@ -16,14 +16,20 @@ A PHP web platform to manage farms, track tree types and connect an agricultural
 
 ---
 
+> 📋 **Tracker of everything completed: [DONE.md](DONE.md)** — 45 items with their commits, the checks that were run, and what is still open.
+
 ## Features
 
 **For every user**
-- Register with an account type (Farmer, Client, Employee, Supplier, Expert), verify email with a one-time code, and log in securely
+- Register with an account type (Farmer, Client, Employee, Supplier, Expert), confirm the phone number with a six-digit SMS code, verify email with a second one-time code, and log in securely
+- Choice of second sign-in step: SMS, email or authenticator app
+- Human verification on login and registration with Cloudflare Turnstile
 - Recover a forgotten password with a time-limited, one-use email link
 - Passwords require at least 8 characters, including uppercase, lowercase, a digit, and a symbol; the forms show a live strength meter
 - Profile page with picture upload (JPG, PNG, WEBP, max 2 MB) and editable details
 - Community space: publish posts (with categories), comment, like, edit/delete your own content
+- Plant Doctor: upload a photo of a leaf or plant and get an AI diagnosis with severity, treatment steps and prevention advice
+- Equipment: publish your machines and tools to a shared catalogue with photo, category, condition, quantity and price
 
 **For farmers**
 - Create, edit and delete farms (name, location, area in hectares)
@@ -65,18 +71,26 @@ AGREA/
 ├── controllers/
 │   ├── UserController.php    # Auth, profiles, user management
 │   ├── FarmController.php    # Farm CRUD (farmer + admin)
-│   └── TreeController.php    # Tree types per farm (farmer + admin)
+│   ├── TreeController.php    # Tree types per farm (farmer + admin)
+│   ├── PlantDoctorController.php # Photo upload + AI diagnosis CRUD
+│   └── EquipmentController.php   # Equipment catalogue CRUD
 ├── models/
 │   ├── User.php
+│   ├── LoginSecurity.php     # Sign-in method choice
+│   ├── Totp.php              # Authenticator app codes
 │   ├── Farm.php
-│   └── Tree.php
+│   ├── Tree.php
+│   ├── PlantScan.php
+│   └── Equipment.php
 ├── views/
 │   ├── frontoffice/          # login, register, profile, farm and tree forms
 │   ├── backoffice/           # admin dashboard, users, user farms and trees
 │   ├── farms/                # farmer farm list and farm details
 │   ├── community/
+│   ├── plantdoctor/          # scan gallery, upload form, diagnosis page
+│   ├── equipment/            # catalogue, form, item detail
 │   └── shared/               # sidebar, auth hero, tree form fields
-├── database/migrations/      # SQL migrations
+├── database/                 # schema.sql + test_data.sql
 └── assets/
     ├── css/style.css         # Design system
     ├── js/app.js             # UI enhancements
@@ -97,14 +111,9 @@ AGREA/
    git clone https://github.com/<your-username>/AGREA.git
    ```
 
-2. **Create the database** named `agrea` (utf8mb4) and the base tables (see [Database](#database)).
+2. **Create the database**: in phpMyAdmin, import `AGREA+/database/schema.sql` (it creates the `agrea` database and every table).
 
-3. **Apply the migrations** from `database/migrations/` in order:
-   ```
-   2026_11_23_expand_user_roles.sql
-   2026_11_23_create_trees_table.sql
-   2026_11_24_create_community_tables.sql
-   ```
+3. **Optional test data**: then import `AGREA+/database/test_data.sql`. Test accounts are listed at the top of that file.
 
 4. **Configure the connection** in `config/database.php` if your credentials differ from the defaults:
    ```php
@@ -126,9 +135,84 @@ AGREA/
 
 8. **Open the app** at `http://localhost/AGREA/`. The login page is the default page.
 
+### Account verification and sign-in security
+
+New accounts confirm their **phone number** with a six-digit SMS code, then their email, before they can sign in.
+
+Each member chooses the second sign-in step in **My Profile > Security**:
+
+| Choice | Needs |
+|--------|-------|
+| Password only | nothing (not allowed for administrators) |
+| SMS code | a phone number on the account |
+| Email code | a verified email address and working mail delivery (or the `log` driver) |
+| Authenticator app | Google Authenticator or similar; works offline |
+
+Changing the choice requires the current password. An account that never chose keeps SMS if it has a phone number. If a member loses their authenticator, reset it in phpMyAdmin:
+
+```sql
+UPDATE users SET login_method = NULL, totp_secret = NULL WHERE mail = 'member@example.com';
+```
+
+### Form validation
+
+All checks in the browser are done by `assets/js/validate.js` (no HTML5 validation): add `data-rules="required|email"` to a field. The server checks the submitted data again.
+
+### Human verification (Cloudflare Turnstile)
+
+`config/captcha.php` renders a Turnstile widget on login and registration and checks the token server-side against `challenges.cloudflare.com`. Copy `config/captcha.local.example.php` to `config/captcha.local.php` and fill in your own site key and secret key (Cloudflare dashboard → Turnstile → Add site). That local file is ignored by Git.
+
+Without keys the code falls back to Cloudflare's **published test keys**, which render the widget and let every challenge pass — fine for a classroom demo, useless against real bots. Set `"enabled" => false` in `config/captcha.local.php` to work offline; the check is then skipped and a warning is written to the log.
+
+### Phone codes (SMS)
+
+`config/sms.php` sends the one-time codes and ships with four drivers, selected by `"driver"` in `config/sms.local.php`:
+
+| Driver | What it does | What you need |
+|--------|--------------|---------------|
+| `dev` (default) | Writes the code to `storage/logs/sms.log` and shows it on the verification page | nothing |
+| `telegram` | Sends the code to one Telegram chat — a real code on a real phone, instantly and for free | a bot token from [@BotFather](https://t.me/BotFather) and your numeric id from [@userinfobot](https://t.me/userinfobot) |
+| `twilio` | Real SMS to the member's number | Account SID, Auth Token and a sender from the [Twilio console](https://console.twilio.com) |
+| `vonage` | Real SMS to the member's number | API key, secret and sender from the [Vonage dashboard](https://dashboard.nexmo.com) |
+
+Test whichever driver is configured before touching the site:
+
+```bash
+cd AGREA+
+php sms_test.php +21612345678
+```
+
+Notes for Tunisia: an alphanumeric sender ("AGREA") usually needs to be pre-registered with the operator, trial accounts only reach verified numbers, and international A2P routes are sometimes filtered — always send one test to a local SIM first. `telegram` is a single shared channel (every code reaches the same chat), so it is meant for demos and stop-gaps; Twilio or Vonage are the per-user path, and a local Tunisian gateway is the cheapest and most reliable once you have a company account.
+
+Codes are stored as password hashes, expire after five minutes, allow five attempts, and are throttled to one send per minute. `storage/` is denied by `.htaccess` and ignored by Git, and every `config/*.local.php` holding credentials is git-ignored.
+
+### Plant Doctor (AI diagnosis)
+
+`config/ai.php` has two drivers. `"gemini"` sends the photo to Google Gemini (vision) and asks for a strict JSON answer — get a **free** key at [Google AI Studio](https://aistudio.google.com/apikey), then set `driver` and `gemini_key` in `config/ai.local.php`. `"demo"` answers from a small built-in knowledge base with no key, no network and no cost; it is deterministic (the same photo always gives the same answer) and the interface labels every demo result clearly. A `gemini` driver with an empty key quietly falls back to `demo` instead of breaking the page.
+
+Photos are validated by real MIME type (JPG/PNG/WEBP, 4 MB max) and stored under `assets/images/plants/` with random names. The diagnosis, its confidence, severity, treatment and prevention steps are stored on the scan row, so opening a conversation never calls the API again; "Analyse again" does.
+
+The page works like a chat: the first message carries the photo and your notes, the assistant answers with the diagnosis, and every follow-up question stays in the same thread with the photo and the previous answers as context (`plant_messages`). The history rail lists each conversation with its photo, crop, diagnosis and date, plus **edit** and **delete** actions, so the whole CRUD stays one click away.
+
+### Plant Doctor subscription
+
+The Plant Doctor is the paid part of AGREA. A new account gets **3 free analyses**; after that any new photo or follow-up question needs an active plan. Monthly (19 TND) and 3‑month (49 TND) plans sit in `config/billing.php`; buying again extends from the current end date. Reading history, editing and deleting a scan stay free.
+
+`config/billing.php` also holds the payment driver. It ships as `demo`: the checkout page shows the reference, the amount and a clear "no card is charged" notice, and pressing **Pay** marks the local payment row as paid and activates the subscription — enough to demonstrate and test the whole flow offline. Swapping in a real gateway (Stripe Checkout, PayPal) means replacing that step with the provider redirect plus a webhook that does the same `payments` + `users.plant_subscription_until` update; **never trust the browser to confirm a payment in production**.
+
+Payments are audited in the `payments` table (reference, plan, amount, currency, status, provider, paid_at), so a cancelled or failed attempt stays visible. To replay the demo, reset one account:
+
+```sql
+UPDATE users SET plant_trial_scans = 0, plant_subscription_until = NULL WHERE mail = 'admin@agrea.com';
+```
+
+### Equipment catalogue
+
+Every signed-in member manages their own inventory (name, category, brand, condition, quantity, price, location, description, photo, availability) and the whole catalogue is browsable with category filters and a text search. Ownership is enforced on every write and on the delete action; admins can see every item but can only edit their own.
+
 ### Email verification and password recovery
 
-New accounts verify their email with a six-digit code before they can sign in. Phone numbers are optional contact details; SMS verification is currently disabled. Copy `config/notifications.local.example.php` to `config/notifications.local.php`, then set `AGREA_BASE_URL` and `AGREA_MAIL_FROM` there. That local file is ignored by Git; do not commit it. The example URL assumes the app is installed at `C:\xampp\htdocs\AGREA-final\AGREA+`.
+Codes and reset links are delivered by `agrea_send_email()`. Its driver comes from `config/notifications.local.php`: `"mail"` sends through PHP `mail()`/SMTP, `"log"` writes the message to `storage/logs/mail.log` and shows the code on the verification page (useful before SMTP is configured). Copy `config/notifications.local.example.php` to `config/notifications.local.php`, then set `AGREA_BASE_URL`, `AGREA_MAIL_FROM` and `AGREA_MAIL_DRIVER` there. That local file is ignored by Git; do not commit it. The example URL assumes the app is installed at `C:\xampp\htdocs\AGREA-final\AGREA+`.
 
 Email verification codes and password-reset links use PHP `mail()`. For Gmail, create a Google App Password (not your regular Gmail password), then configure XAMPP's `sendmail.ini` for `smtp.gmail.com`, port `587`, TLS/STARTTLS, and SMTP authentication with your Gmail address and App Password. In `php.ini`, enable the XAMPP `sendmail.exe` path for `sendmail_path`, set `sendmail_from` to the same Gmail address, and restart Apache. Never put the App Password in project source or send it in chat.
 
@@ -149,33 +233,8 @@ Keep the Gmail App Password out of source control. Email verification codes expi
 
 ## Database
 
-Tables used by the application (reference schema, adjust types to your needs):
-
-```sql
-CREATE TABLE users (
-    user_id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    birth_date DATE NULL,
-    country VARCHAR(100) NULL,
-    phone_number VARCHAR(30) NULL,
-    mail VARCHAR(150) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    profile_picture VARCHAR(255) NULL,
-    role VARCHAR(20) NOT NULL DEFAULT 'farmer',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE farms (
-    farm_id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    farm_name VARCHAR(100) NOT NULL,
-    location VARCHAR(255) NOT NULL,
-    area_size DECIMAL(10,2) NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-```
-
-The `trees` table is created by `database/migrations/2026_11_23_create_trees_table.sql`.
+- `AGREA+/database/schema.sql`: structure only. Safe to import again on an existing database; it adds missing tables and columns and keeps the data.
+- `AGREA+/database/test_data.sql`: test accounts and sample content.
 
 ## Roles
 
@@ -192,6 +251,10 @@ All pages go through `index.php?action=<name>`.
 | Action | Description | Access |
 |--------|-------------|--------|
 | `login` (default), `register`, `verifyAccount`, `verifyEmail`, `resendVerification` | Authentication and email verification | Public / pending account |
+| `verifyPhone` | Six-digit SMS code (registration and two-step login) | Pending account |
+| `plantDoctor`, `plantScanSave`, `plantScan`, `plantScanAnalyze`, `plantScanDelete`, `plantChatSend` | Plant Doctor conversations and AI diagnosis | Logged in |
+| `plantPaywall`, `plantCheckout`, `plantPay` | Subscription plans and payment | Logged in |
+| `equipment`, `equipmentSave`, `equipmentItem`, `equipmentDelete` | Equipment catalogue and own items | Logged in |
 | `forgotPassword`, `resetPassword` | Password recovery | Public |
 | `profile`, `editProfile`, `logout` | Own account (admins see the dashboard on `profile`) | Logged in |
 | `community`, `createPost`, `editPost`, `deletePost`, `toggleLike`, `addComment`, `deleteComment` | Community posts, comments and likes | Logged in |
@@ -206,6 +269,10 @@ All pages go through `index.php?action=<name>`.
 
 - Passwords hashed with `password_hash()` and verified with `password_verify()`
 - New accounts require a one-use, six-digit email confirmation code; login is blocked until the email is verified
+- Cloudflare Turnstile token verified server-side (single-use, 300 s) on login and registration; fails closed when the service is unreachable
+- Six-digit SMS codes are stored as password hashes, expire after five minutes, allow five attempts, and are throttled to one send per minute
+- Phone numbers are normalised to E.164 before they are stored or used to send a code; changing a phone number resets its verified flag
+- `storage/logs/` is denied by `.htaccess`; the dev SMS/mail drivers never leave codes reachable over HTTP
 - Verification and password-reset tokens are stored as hashes and expire; phone codes allow at most five guesses
 - Password reset links are single-use and expire after one hour
 - Prepared statements (PDO) for all queries
@@ -231,7 +298,6 @@ Typeface: [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+San
 ## Roadmap
 
 - Admin reports and platform settings (placeholders already on the dashboard)
-- Login rate limiting
 
 ## Contributing
 
@@ -244,15 +310,25 @@ Typeface: [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+San
 
 Add a license of your choice (for example MIT) before publishing.
 
-## AGREA upgrade — User & Community
 
-For a fresh database import `agrea.sql`, then apply the existing migrations in `AGREA+/database/migrations` as needed (community tables must exist), then run `2026_11_25_upgrade.sql` once. Existing database: back up first; run only missing migrations. PHP needs PDO MySQL, fileinfo and mbstring. Configure `config/database.php`. Use PHP 8+ and MySQL/MariaDB; set upload_max_filesize=12M, post_max_size=16M, max_allowed_packet at least 16M in your local configuration (Apache/XAMPP may require php.ini changes and restart). Open AGREA+/index.php.
+## Farm map, tree statistics and page lists
 
-To install six sample posts (including two locally generated educational MP4 title-card videos), run `php seed_community.php` from AGREA+ after an admin exists. The script is CLI-only and avoids duplicate demo posts. These are demonstrations, not real farm footage.
+- Farm forms have a map: search a place, click or drag the pin, use "My location", or type coordinates. It needs an internet connection (Leaflet with OpenStreetMap; no API key).
+- Administrators have a "Trees Statistics" page with a CSV download.
+- Lists show 8 items per page.
+- After updating, import `database/schema.sql` again to add the farm coordinate columns.
 
-User: phone validation, optional private address and Tunisian CIN (8 digits), masked CIN in profile; admin can edit the fields. CIN is stored in the database in plaintext, so restrict database access and do not collect real CIN in a classroom demo. Session expires server-side after 30 minutes of inactivity on the next request. Community: MP4/WebM upload up to 12 MB, authenticated playback, existing likes/comments/edit/delete, administrator can feature/unfeature posts and preview videos. Videos are stored in the database and deleted with posts. Animated hero, hover transitions and reduced-motion support. Video seeking may be limited because the endpoint serves complete files, not HTTP ranges.
+## Tree recognition from a leaf photo
 
-Validation: PHP syntax checks only in this environment; no MySQL server/PDO MySQL extension available here. Test registration, profile edit, admin edit, idle expiration, video upload/playback, feature/unfeature, and deletion using XAMPP before submission.
+Farms → a farm → **Identify a tree by its leaf**. The photo goes to Google Gemini, which returns the
+tree name, the Latin name, a confidence score and other possibilities. **Add to this farm** opens the
+tree form with the name filled in. The photo is not stored.
 
-## V3 installation
-See INSTALLATION.txt. Existing databases are automatically upgraded and seeded once; do not manually re-import the original dump.
+Setup (needs internet and the PHP `curl` and `fileinfo` extensions):
+
+1. Get an API key at https://aistudio.google.com/apikey
+2. Copy `AGREA+/config/ai.local.example.php` to `AGREA+/config/ai.local.php`
+3. Put your key in `gemini_key`. Keep `driver` set to `gemini`.
+
+`ai.local.php` is ignored by Git. Never commit your key. The same file also turns on real Plant Doctor analyses.
+There is no offline demo for leaf recognition: without a key the page says it is not set up.

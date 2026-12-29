@@ -1,3 +1,4 @@
+<?php require __DIR__ . "/language_switcher.php"; ?>
 <aside class="auth-hero" aria-hidden="false">
     <span class="blob b1"></span>
     <span class="blob b2"></span>
