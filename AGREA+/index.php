@@ -12,7 +12,28 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !csrf_verify()) {
     exit;
 }
 
-ob_start("agrea_localize_document");
+ob_start(static function (string $html): string {
+    $html = agrea_localize_document($html);
+
+    if (stripos($html, "</body>") !== false && !preg_match('/<footer\b/i', $html)) {
+        $locale = agrea_locale();
+        $contactLabel = ["en" => "Contact", "fr" => "Contact", "ar" => "للتواصل"][$locale];
+        $copyright = [
+            "en" => "All rights reserved.",
+            "fr" => "Tous droits réservés.",
+            "ar" => "جميع الحقوق محفوظة.",
+        ][$locale];
+        $footer = '<footer class="agrea-site-footer"><div class="agrea-site-footer-inner">'
+            . '<span class="agrea-site-footer-brand">AGREA</span>'
+            . '<div><span>' . $contactLabel . '</span> '
+            . '<a href="mailto:agrea@gmail.com">agrea@gmail.com</a></div>'
+            . '<p>© ' . date("Y") . ' AGREA. ' . $copyright . '</p>'
+            . '</div></footer>';
+        $html = preg_replace('/<\/body\s*>/i', $footer . "\n</body>", $html, 1);
+    }
+
+    return $html;
+});
 
 $action = $_GET["action"] ?? "";
 if ($action === "") {
@@ -281,6 +302,12 @@ switch ($action) {
         $controller->addComment();
         break;
 
+    case "editComment":
+        require_once "controllers/CommunityController.php";
+        $controller = new CommunityController();
+        $controller->editComment();
+        break;
+
     case "deleteComment":
         require_once "controllers/CommunityController.php";
         $controller = new CommunityController();
@@ -459,6 +486,7 @@ switch ($action) {
 
     case "shop":
     case "productSave":
+    case "productDelete":
     case "cart":
     case "cartAdd":
     case "cartUpdate":
@@ -471,6 +499,7 @@ switch ($action) {
         $controller = new CommerceController();
         if ($action === "shop") $controller->shop();
         elseif ($action === "productSave") $controller->productSave();
+        elseif ($action === "productDelete") $controller->productDelete();
         elseif ($action === "cart") $controller->cart();
         elseif ($action === "cartAdd") $controller->cartAdd();
         elseif ($action === "cartUpdate") $controller->cartUpdate();

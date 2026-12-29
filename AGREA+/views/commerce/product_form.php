@@ -21,8 +21,14 @@ $e = function ($value): string {
     </header>
     <?php if ($error !== ""): ?><p class="error" role="alert"><?= $e($error) ?></p><?php endif; ?>
     <section class="dashboard-section">
-        <form method="post" action="index.php?action=productSave<?= $product ? "&amp;id=" . (int)$product["product_id"] : "" ?>" novalidate>
+        <form method="post" action="index.php?action=productSave<?= $product ? "&amp;id=" . (int)$product["product_id"] : "" ?>" enctype="multipart/form-data" novalidate>
             <?= csrf_field() ?>
+            <?php if (!empty($product["image_path"])): ?>
+                <label>Current photo</label>
+                <img src="<?= $e($product["image_path"]) ?>" alt="<?= $e($product["name"]) ?>" style="width:180px;height:180px;object-fit:cover;border-radius:12px;">
+            <?php endif; ?>
+            <label for="photo">Product photo (JPG, PNG or WEBP, max 4 MB)</label>
+            <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" <?= $product ? "" : 'data-rules="required"' ?>>
             <label for="name">Product name</label>
             <input id="name" name="name" value="<?= $e($values["name"]) ?>" data-rules="required|maxlen:160">
             <label for="category">Category</label>
@@ -32,14 +38,18 @@ $e = function ($value): string {
                 <?php endforeach; ?>
             </select>
             <label for="description">Description</label>
-            <textarea id="description" name="description" rows="5" data-rules="maxlen:4000"><?= $e($values["description"]) ?></textarea>
+            <textarea id="description" name="description" rows="5" data-rules="required|minlen:10|maxlen:4000"><?= $e($values["description"]) ?></textarea>
             <label for="price">Price (DT per unit)</label>
             <input id="price" name="price" type="text" inputmode="decimal" value="<?= $e($values["price"]) ?>" data-rules="required|number|min:0.01|max:9999999999.99">
             <label for="unit">Unit (e.g. kg, litre, piece)</label>
             <input id="unit" name="unit" value="<?= $e($values["unit"]) ?>" data-rules="required|maxlen:40">
             <label for="stock">Available stock</label>
             <input id="stock" name="stock" type="text" inputmode="decimal" value="<?= $e($values["stock"]) ?>" data-rules="required|number|int|min:0|max:1000000">
-            <label><input type="checkbox" name="is_active" value="1" <?= (int)$values["is_active"] === 1 ? "checked" : "" ?>> Active listing</label>
+            <label for="is_active">Listing status *</label>
+            <select id="is_active" name="is_active" data-rules="required">
+                <option value="1" <?= (int)$values["is_active"] === 1 ? "selected" : "" ?>>Active listing</option>
+                <option value="0" <?= (int)$values["is_active"] === 0 ? "selected" : "" ?>>Inactive listing</option>
+            </select>
             <button type="submit" class="primary-action">Save product</button>
         </form>
     </section>

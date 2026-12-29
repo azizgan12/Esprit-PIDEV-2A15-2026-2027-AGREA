@@ -11,14 +11,15 @@
     <link rel="stylesheet" href="assets/css/style.css?v=<?= filemtime(__DIR__ . "/../../assets/css/style.css") ?>">
     <link rel="stylesheet" href="assets/css/apple.css?v=<?= filemtime(__DIR__ . "/../../assets/css/apple.css") ?>">
 </head>
-<body class="auth-page">
+<body class="auth-page agrea-auth">
 <div class="auth-shell">
     <?php require __DIR__ . "/../shared/auth_hero.php"; ?>
     <main class="auth-panel">
         <div class="auth-container">
-            <span class="auth-eyebrow">TWO-STEP VERIFICATION</span>
-            <h2>Check your phone</h2>
-            <p>
+            <p class="auth-back"><a href="index.php?action=landing">← AGREA</a></p>
+            <p class="login-eyebrow">TWO-STEP VERIFICATION</p>
+            <h1>Check your phone</h1>
+            <p class="login-intro">
                 <?= $mode === "login"
                     ? "Enter the six-digit code to finish signing in."
                     : "Enter the six-digit code to activate your account." ?>

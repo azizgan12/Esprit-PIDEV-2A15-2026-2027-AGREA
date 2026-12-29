@@ -1,13 +1,9 @@
 <?php
 
-// One-time setup script. Run it from the terminal:  php create_admin.php
-// It refuses to run from a remote browser request.
-$isCli = PHP_SAPI === "cli";
-$isLocal = in_array($_SERVER["REMOTE_ADDR"] ?? "", ["127.0.0.1", "::1"], true);
-
-if (!$isCli && !$isLocal) {
+// One-time setup script. Run it from the terminal: php create_admin.php
+if (PHP_SAPI !== "cli") {
     http_response_code(403);
-    exit("Forbidden.");
+    exit("Run this setup script from the command line.");
 }
 
 require_once __DIR__ . "/config/database.php";
@@ -17,7 +13,7 @@ $pdo = $database->connect();
 
 $name = "AGREA Admin";
 $mail = "admin@agrea.com";
-$password = "00000000"; // change this password right after the first login
+$password = rtrim(strtr(base64_encode(random_bytes(32)), "+/", "-_"), "=");
 $role = "admin";
 
 // Check whether the account already exists
@@ -47,5 +43,7 @@ if ($check->fetch()) {
         $role
     ]);
 
-    echo "Admin account created successfully!";
+    echo "Admin account created successfully.\n";
+    echo "Login: " . $mail . "\n";
+    echo "Initial password (save it now): " . $password . "\n";
 }

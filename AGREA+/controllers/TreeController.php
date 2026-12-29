@@ -8,11 +8,37 @@ require_once __DIR__ . "/../config/ai.php";
 class TreeController
 {
     private $pdo;
+    private $uploadDir;
+    private $allowedMime = ["image/jpeg" => "jpg", "image/png" => "png", "image/webp" => "webp"];
 
     public function __construct()
     {
         $database = new Database();
         $this->pdo = $database->connect();
+        $this->uploadDir = __DIR__ . "/../assets/images/trees/";
+        if ($this->treesTableExists()) {
+            $this->ensureColumn("trees", "image_path", "VARCHAR(255) NULL DEFAULT NULL");
+        }
+        if ($this->tableExists("farms")) {
+            $this->ensureColumn("farms", "latitude", "DECIMAL(10,7) NULL DEFAULT NULL");
+            $this->ensureColumn("farms", "longitude", "DECIMAL(10,7) NULL DEFAULT NULL");
+            $this->ensureColumn("farms", "image_path", "VARCHAR(255) NULL DEFAULT NULL");
+        }
+    }
+
+    private function tableExists(string $table): bool
+    {
+        $stmt = $this->pdo->prepare("SHOW TABLES LIKE ?");
+        $stmt->execute([$table]);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    private function ensureColumn(string $table, string $column, string $definition): void
+    {
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM `$table` LIKE " . $this->pdo->quote($column));
+        if (!$stmt->fetch(PDO::FETCH_ASSOC)) {
+            $this->pdo->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+        }
     }
 
     private function requireLogin()
@@ -146,6 +172,55 @@ class TreeController
         return [$file["tmp_name"], $mime];
     }
 
+    private function receiveTreeImage(int $index, ?string $currentPath): array
+    {
+        $files = $_FILES["trees"] ?? null;
+        if (!is_array($files) || !isset($files["error"]["$index"]["photo"])) {
+            return ["path" => $currentPath, "error" => ""];
+        }
+        $errorCode = $files["error"]["$index"]["photo"];
+        if ($errorCode === UPLOAD_ERR_NO_FILE) {
+            return ["path" => $currentPath, "error" => ""];
+        }
+        if ($errorCode !== UPLOAD_ERR_OK) {
+            return ["path" => $currentPath, "error" => "One tree photo could not be uploaded. Try again."];
+        }
+        $file = [
+            "tmp_name" => $files["tmp_name"]["$index"]["photo"],
+            "size" => $files["size"]["$index"]["photo"],
+        ];
+        if ($file["size"] > 4 * 1024 * 1024) {
+            return ["path" => $currentPath, "error" => "Each tree photo must be smaller than 4 MB."];
+        }
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file["tmp_name"]);
+        if (!isset($this->allowedMime[$mime]) || !is_uploaded_file($file["tmp_name"])) {
+            return ["path" => $currentPath, "error" => "Only JPG, PNG and WEBP tree photos are accepted."];
+        }
+        if (!is_dir($this->uploadDir) && !mkdir($this->uploadDir, 0775, true) && !is_dir($this->uploadDir)) {
+            return ["path" => $currentPath, "error" => "The tree photo folder is not writable on the server."];
+        }
+        $filename = bin2hex(random_bytes(16)) . "." . $this->allowedMime[$mime];
+        if (!move_uploaded_file($file["tmp_name"], $this->uploadDir . $filename)) {
+            return ["path" => $currentPath, "error" => "One tree photo could not be saved on the server."];
+        }
+        if ($currentPath && strpos($currentPath, "assets/images/trees/") === 0) {
+            $old = __DIR__ . "/../" . $currentPath;
+            if (is_file($old)) @unlink($old);
+        }
+        return ["path" => "assets/images/trees/" . $filename, "error" => ""];
+    }
+
+    private function deleteTreeImages(array $oldTrees, array $keptPaths): void
+    {
+        foreach ($oldTrees as $old) {
+            $path = $old["image_path"] ?? null;
+            if ($path && !in_array($path, $keptPaths, true) && strpos($path, "assets/images/trees/") === 0) {
+                $file = __DIR__ . "/../" . $path;
+                if (is_file($file)) @unlink($file);
+            }
+        }
+    }
+
     private function loadFarmTrees($farmId)
     {
         if (!$this->treesTableExists()) {
@@ -171,9 +246,10 @@ class TreeController
                     : [];
             } else {
                 $models = [];
+                $imagePaths = [];
                 $seenTypes = [];
                 $currentYear = (int)date("Y");
-                foreach ($submittedTrees as $item) {
+                foreach ($submittedTrees as $index => $item) {
                     if (!is_array($item) || !is_scalar($item["tree_type"] ?? null) || !is_scalar($item["quantity"] ?? null) || !is_scalar($item["area_size"] ?? null) || !is_scalar($item["planting_year"] ?? null)) {
                         $error = "Complete all tree details before saving.";
                         break;
@@ -187,25 +263,35 @@ class TreeController
                         $error = "Enter a unique tree type, positive quantity and area, and a valid planting year for every row.";
                         break;
                     }
+                    $currentPath = is_string($item["image_path"] ?? null) ? $item["image_path"] : null;
+                    $upload = $this->receiveTreeImage((int)$index, $currentPath);
+                    if ($upload["error"] !== "") {
+                        $error = $upload["error"];
+                        break;
+                    }
                     $seenTypes[$typeKey] = true;
                     $models[] = new Tree($farm["farm_id"], $treeType, $quantity, $areaSize, $plantingYear);
+                    $imagePaths[] = $upload["path"];
                 }
 
                 if ($error === "") {
                     $this->pdo->beginTransaction();
                     try {
+                        $oldTrees = $this->loadFarmTrees($farm["farm_id"]);
                         $this->pdo->prepare("DELETE FROM trees WHERE farm_id = ?")->execute([$farm["farm_id"]]);
-                        $insert = $this->pdo->prepare("INSERT INTO trees (farm_id, tree_type, quantity, area_size, planting_year) VALUES (?, ?, ?, ?, ?)");
-                        foreach ($models as $tree) {
+                        $insert = $this->pdo->prepare("INSERT INTO trees (farm_id, tree_type, quantity, area_size, planting_year, image_path) VALUES (?, ?, ?, ?, ?, ?)");
+                        foreach ($models as $modelIndex => $tree) {
                             $insert->execute([
                                 $tree->getFarmId(),
                                 $tree->getTreeType(),
                                 $tree->getQuantity(),
                                 $tree->getAreaSize(),
-                                $tree->getPlantingYear()
+                                $tree->getPlantingYear(),
+                                $imagePaths[$modelIndex]
                             ]);
                         }
                         $this->pdo->commit();
+                        $this->deleteTreeImages($oldTrees, $imagePaths);
                         header("Location: " . $backUrl);
                         exit;
                     } catch (Throwable $e) {
@@ -233,8 +319,14 @@ class TreeController
             header("Location: index.php?action=farms");
             exit;
         }
+        $find = $this->pdo->prepare("SELECT image_path FROM trees WHERE farm_tree_id = ? AND farm_id = ?");
+        $find->execute([$treeId, $farmId]);
+        $tree = $find->fetch();
         $stmt = $this->pdo->prepare("DELETE FROM trees WHERE farm_tree_id = ? AND farm_id = ?");
         $stmt->execute([$treeId, $farmId]);
+        if ($tree && !empty($tree["image_path"])) {
+            $this->deleteTreeImages([$tree], []);
+        }
         header("Location: index.php?action=farm&id=" . (int)$farmId);
         exit;
     }

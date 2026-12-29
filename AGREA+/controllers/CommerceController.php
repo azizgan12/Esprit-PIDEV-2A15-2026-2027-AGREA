@@ -13,11 +13,24 @@ class CommerceController
     ];
 
     private $pdo;
+    private $uploadDir;
+    private $maxUploadBytes = 4 * 1024 * 1024;
+    private $allowedMime = [
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/webp" => "webp",
+    ];
 
     public function __construct()
     {
         $database = new Database();
         $this->pdo = $database->connect();
+        $this->uploadDir = __DIR__ . "/../assets/images/products/";
+        try {
+            $this->pdo->exec("ALTER TABLE commerce_products ADD COLUMN IF NOT EXISTS image_path VARCHAR(255) NULL DEFAULT NULL");
+        } catch (Throwable $error) {
+            error_log("AGREA commerce setup: " . $error->getMessage());
+        }
     }
 
     private function requireLogin(): void
@@ -55,6 +68,55 @@ class CommerceController
     {
         return (int)$product["seller_id"] === (int)$_SESSION["user_id"]
             || ($_SESSION["role"] ?? "") === "admin";
+    }
+
+    private function receiveImage(string $field, ?string $currentPath): array
+    {
+        if (!isset($_FILES[$field]) || $_FILES[$field]["error"] === UPLOAD_ERR_NO_FILE) {
+            return ["path" => $currentPath, "error" => ""];
+        }
+
+        $file = $_FILES[$field];
+        if ($file["error"] !== UPLOAD_ERR_OK) {
+            return ["path" => $currentPath, "error" => "The photo could not be uploaded. Try again."];
+        }
+        if ($file["size"] > $this->maxUploadBytes) {
+            return ["path" => $currentPath, "error" => "The photo must be smaller than 4 MB."];
+        }
+
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file["tmp_name"]);
+        if (!isset($this->allowedMime[$mime]) || !is_uploaded_file($file["tmp_name"])) {
+            return ["path" => $currentPath, "error" => "Only JPG, PNG and WEBP photos are accepted."];
+        }
+
+        if (!is_dir($this->uploadDir) && !mkdir($this->uploadDir, 0775, true) && !is_dir($this->uploadDir)) {
+            return ["path" => $currentPath, "error" => "The product photo folder is not writable on the server."];
+        }
+
+        $filename = bin2hex(random_bytes(16)) . "." . $this->allowedMime[$mime];
+        if (!move_uploaded_file($file["tmp_name"], $this->uploadDir . $filename)) {
+            return ["path" => $currentPath, "error" => "The photo could not be saved on the server."];
+        }
+
+        if ($currentPath && strpos($currentPath, "assets/images/products/") === 0) {
+            $old = __DIR__ . "/../" . $currentPath;
+            if (is_file($old)) {
+                @unlink($old);
+            }
+        }
+
+        return ["path" => "assets/images/products/" . $filename, "error" => ""];
+    }
+
+    private function deleteImage(?string $path): void
+    {
+        if (!$path || strpos($path, "assets/images/products/") !== 0) {
+            return;
+        }
+        $file = __DIR__ . "/../" . $path;
+        if (is_file($file)) {
+            @unlink($file);
+        }
     }
 
     private function moneyCents(string $value): ?int
@@ -129,15 +191,22 @@ class CommerceController
             $price = $this->inputString($_POST, "price");
             $unit = $this->inputString($_POST, "unit");
             $stock = filter_var($_POST["stock"] ?? null, FILTER_VALIDATE_INT);
-            $active = isset($_POST["is_active"]) ? 1 : 0;
+            $active = ($_POST["is_active"] ?? "") === "1" ? 1 : 0;
             $cents = $this->moneyCents($price);
+            $imagePath = $product["image_path"] ?? null;
+            $upload = $this->receiveImage("photo", $imagePath);
+            $imagePath = $upload["path"];
 
-            if ($name === "" || strlen($name) > 160) {
+            if ($upload["error"] !== "") {
+                $error = $upload["error"];
+            } elseif (!$product && empty($imagePath)) {
+                $error = "A product photo is required.";
+            } elseif ($name === "" || strlen($name) > 160) {
                 $error = "Product name is required and must be 160 characters or fewer.";
             } elseif (!isset(self::CATEGORIES[$category])) {
                 $error = "Choose milk, olive oil, fruits, or vegetables.";
-            } elseif (strlen($description) > 4000) {
-                $error = "Description must be 4,000 characters or fewer.";
+            } elseif (strlen($description) < 10 || strlen($description) > 4000) {
+                $error = "Description is required and must contain 10 to 4,000 characters.";
             } elseif ($cents === null || $cents < 1 || $cents > 999999999999) {
                 $error = "Enter a valid price greater than zero with up to two decimals.";
             } elseif ($unit === "" || strlen($unit) > 40 || !preg_match('/^[\pL\pN ._-]+$/u', $unit)) {
@@ -150,17 +219,17 @@ class CommerceController
                     $this->pdo->prepare("
                         UPDATE commerce_products
                         SET name = ?, category = ?, description = ?, price = ?, unit = ?, stock = ?,
-                            is_active = ?, updated_at = NOW()
+                            is_active = ?, image_path = ?, updated_at = NOW()
                         WHERE product_id = ?
-                    ")->execute([$name, $category, $description, $priceValue, $unit, $stock, $active, $id]);
+                    ")->execute([$name, $category, $description, $priceValue, $unit, $stock, $active, $imagePath, $id]);
                 } else {
                     $this->pdo->prepare("
                         INSERT INTO commerce_products
-                        (seller_id, name, category, description, price, unit, stock, is_active)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        (seller_id, name, category, description, price, unit, stock, is_active, image_path)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ")->execute([
                         (int)$_SESSION["user_id"], $name, $category, $description,
-                        $priceValue, $unit, $stock, $active,
+                        $priceValue, $unit, $stock, $active, $imagePath,
                     ]);
                     $newProductId = (int)$this->pdo->lastInsertId();
                 }
@@ -181,6 +250,43 @@ class CommerceController
             ];
         }
         require __DIR__ . "/../views/commerce/product_form.php";
+    }
+
+    public function productDelete(): void
+    {
+        $this->requireSeller();
+        if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+            http_response_code(405);
+            return;
+        }
+
+        $id = filter_var($_POST["product_id"] ?? null, FILTER_VALIDATE_INT);
+        $product = $id ? $this->product((int)$id) : null;
+        if (!$product) {
+            http_response_code(404);
+            echo "Product not found.";
+            return;
+        }
+        if (!$this->canManage($product)) {
+            http_response_code(403);
+            echo "You cannot delete this product.";
+            return;
+        }
+
+        $cart = $this->cartState();
+        if (isset($cart["items"][(int)$id])) {
+            unset($cart["items"][(int)$id]);
+            if ($cart["items"]) {
+                $_SESSION["commerce_cart"] = $cart;
+            } else {
+                unset($_SESSION["commerce_cart"]);
+            }
+        }
+
+        $this->pdo->prepare("DELETE FROM commerce_products WHERE product_id = ?")->execute([(int)$id]);
+        $this->deleteImage($product["image_path"] ?? null);
+        header("Location: index.php?action=shop");
+        exit;
     }
 
     public function cartAdd(): void

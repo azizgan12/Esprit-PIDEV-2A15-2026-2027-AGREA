@@ -22,7 +22,7 @@ $pickerWhat = $pickerWhat ?? "farm";
     <p class="form-hint">Click the map or drag the pin to set the <?= htmlspecialchars($pickerWhat, ENT_QUOTES, "UTF-8") ?>’s exact position.</p>
 
     <label for="farm_coordinates">Coordinates (latitude, longitude)</label>
-    <input id="farm_coordinates" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 36.8065, 10.1815" value="<?= htmlspecialchars($pickerCoords, ENT_QUOTES, "UTF-8") ?>" data-coordinates data-rules="coords">
+    <input id="farm_coordinates" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 36.8065, 10.1815" value="<?= htmlspecialchars($pickerCoords, ENT_QUOTES, "UTF-8") ?>" data-coordinates data-rules="required|coords">
     <input type="hidden" name="latitude" value="<?= htmlspecialchars($pickerLat, ENT_QUOTES, "UTF-8") ?>">
     <input type="hidden" name="longitude" value="<?= htmlspecialchars($pickerLng, ENT_QUOTES, "UTF-8") ?>">
 </div>

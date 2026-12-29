@@ -71,9 +71,12 @@ $dated = static function (string $value): string {
         .msg.user .who { color: #2C5C3B; }
         .msg .body { margin-top: 2px; }
         .toolbar { max-width: 820px; margin: 0 auto 16px; display: flex; gap: 10px; justify-content: flex-end; }
-        .btn { border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; text-decoration: none; display: inline-block; }
-        .btn.dark { background: #1F4531; color: #fff; }
-        .btn.light { background: #fff; color: #1F4531; border: 1px solid #D5E0D4; }
+        .btn { border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; text-decoration: none; display: inline-block; transition: background .18s ease, transform .18s ease; }
+        .btn.dark { background: #2f7a45; color: #fff; }
+        .btn.dark:hover { background: #276639; transform: translateY(-1px); }
+        .btn.light { background: #fff; color: #1d1d1f; border: 1px solid #e5e5ea; }
+        .btn.light:hover { background: #f5f5f7; }
+        .btn:focus-visible { outline: 2px solid rgba(47, 122, 69, .7); outline-offset: 3px; }
         .foot { margin-top: 18px; padding-top: 10px; border-top: 1px solid #EDF1EC; font-size: 10.5px; color: #7C8B80; }
         @media print {
             body { background: #fff; padding: 0; }

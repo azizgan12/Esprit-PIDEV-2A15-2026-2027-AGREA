@@ -1,7 +1,29 @@
 <?php
 
+$isHttps = isset($_SERVER["HTTPS"])
+    && $_SERVER["HTTPS"] !== ""
+    && strtolower((string)$_SERVER["HTTPS"]) !== "off";
+
+header("X-Content-Type-Options: nosniff");
+header("X-Frame-Options: DENY");
+header("Referrer-Policy: strict-origin-when-cross-origin");
+header("Permissions-Policy: camera=(), microphone=(), geolocation=(self)");
+header(
+    "Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; "
+    . "frame-ancestors 'none'; form-action 'self'; "
+    . "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; "
+    . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    . "font-src 'self' https://fonts.gstatic.com data:; "
+    . "img-src 'self' data: blob: https:; "
+    . "connect-src 'self' https://challenges.cloudflare.com https://nominatim.openstreetmap.org https://api.open-meteo.com; "
+    . "frame-src https://challenges.cloudflare.com"
+);
+
 if (session_status() === PHP_SESSION_NONE) {
+    ini_set("session.use_strict_mode", "1");
+    ini_set("session.use_only_cookies", "1");
     session_set_cookie_params([
+        "secure" => $isHttps,
         "httponly" => true,
         "samesite" => "Lax",
     ]);

@@ -75,7 +75,11 @@ if (!function_exists("cm_render_comment")) {
         if ($isBest) {
             $html .= '<span class="rd-best-badge">✓ Best answer</span>';
         }
-        $html .= '<small>' . cm_e(cm_time_ago($comment["age_seconds"], $comment["created_at"])) . '</small></div>';
+        $html .= '<small>' . cm_e(cm_time_ago($comment["age_seconds"], $comment["created_at"]));
+        if (!empty($comment["updated_at"])) {
+            $html .= ' · edited';
+        }
+        $html .= '</small></div>';
         $html .= '<p data-no-translate>' . nl2br(cm_e($comment["content"])) . '</p>';
 
         $html .= '<div class="rd-comment-foot">';
@@ -102,6 +106,21 @@ if (!function_exists("cm_render_comment")) {
                 . '<input type="hidden" name="post_id" value="' . $postId . '">'
                 . '<input type="hidden" name="comment_id" value="' . $id . '">'
                 . '<button class="rd-best-btn" type="submit">' . ($isBest ? "Unmark best" : "Best answer") . '</button></form>';
+        }
+
+        if ($isCommentOwner) {
+            $html .= '<details class="rd-edit-comment"><summary>Edit</summary>';
+            $html .= '<form class="comment-form rd-edit-comment-form" method="post" action="index.php?action=editComment" novalidate>';
+            $html .= csrf_field();
+            $html .= '<input type="hidden" name="comment_id" value="' . $id . '">';
+            if (!empty($ctx["return_post"])) {
+                $html .= '<input type="hidden" name="return_post" value="' . $postId . '">';
+            } else {
+                $html .= '<input type="hidden" name="category_filter" value="' . cm_e($ctx["category"] ?? "") . '">';
+                $html .= '<input type="hidden" name="page" value="' . (int)($ctx["page"] ?? 1) . '">';
+            }
+            $html .= '<input type="text" name="content" value="' . cm_e($comment["content"]) . '" aria-label="Edit comment" data-rules="required|maxlen:1000">';
+            $html .= '<button class="primary-action" type="submit">Save</button></form></details>';
         }
 
         if ($canDelete) {

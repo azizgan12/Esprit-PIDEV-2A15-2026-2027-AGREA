@@ -37,12 +37,12 @@ $e = function ($value): string {
                     </tbody>
                     <tfoot><tr><th colspan="3">Total</th><th><?= $e($total) ?> DT</th></tr></tfoot>
                 </table>
-                <button type="submit">Update quantities</button>
+                <button class="cart-update-action" type="submit">Update quantities</button>
             </form>
             <form method="post" action="index.php?action=cartUpdate" novalidate>
                 <?= csrf_field() ?>
                 <input type="hidden" name="clear" value="1">
-                <button type="submit">Clear cart</button>
+                <button class="text-danger" type="submit">Clear cart</button>
             </form>
             <p><a class="primary-action" href="index.php?action=checkout">Continue to delivery and payment</a></p>
         </section>

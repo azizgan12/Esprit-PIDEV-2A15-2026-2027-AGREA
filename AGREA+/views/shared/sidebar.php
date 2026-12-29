@@ -17,7 +17,7 @@ $agreaIsActive = static function (array $actions) use ($agreaAction): string {
         </svg>
     </button>
 
-    <a class="sidebar-brand" href="index.php?action=<?= $agreaRole === "admin" ? "home" : "community" ?>">
+    <a class="sidebar-brand" href="index.php?action=home">
         <span class="brand-mark"><img src="assets/images/logo/AGREA.png" alt="AGREA logo" onerror="this.replaceWith(document.createTextNode('A'))"></span>
         <span class="brand-text">AGREA<small>Grow greener</small></span>
     </a>
@@ -60,12 +60,10 @@ $agreaIsActive = static function (array $actions) use ($agreaAction): string {
         <button class="ig-drawer-close" type="button" aria-label="Close navigation">✕</button>
     </div>
     <nav aria-label="Main navigation">
-        <?php if ($agreaRole === "admin"): ?>
-            <a class="<?= trim($agreaIsActive(["home"])) ?>" href="index.php?action=home">
-                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("home") ?></span>
-                <span>Dashboard</span>
-            </a>
-        <?php endif; ?>
+        <a class="<?= trim($agreaIsActive(["home"])) ?>" href="index.php?action=home">
+            <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("home") ?></span>
+            <span>Dashboard</span>
+        </a>
         <a class="<?= trim($agreaIsActive(["community", "createPost", "editPost", "deletePost", "toggleLike", "addComment", "deleteComment"])) ?>" href="index.php?action=community">
             <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("users") ?></span>
             <span>Community</span>

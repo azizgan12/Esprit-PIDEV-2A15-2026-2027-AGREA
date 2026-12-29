@@ -94,7 +94,7 @@
             <?php if ($category !== ""): ?><input type="hidden" name="category" value="<?= cm_e($category) ?>"><?php endif; ?>
             <input type="hidden" name="sort" value="<?= cm_e($sort) ?>">
             <input type="search" name="q" value="<?= cm_e($q) ?>" placeholder="Search posts, comments, people…" aria-label="Search the community">
-            <button type="submit" aria-label="Search">🔍</button>
+            <button class="rd-search-submit" type="submit" aria-label="Search">🔍</button>
         </form>
     </div>
     <?php if ($q !== ""): ?>

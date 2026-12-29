@@ -2,7 +2,7 @@
     <div class="error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, "UTF-8") ?></div>
 <?php endif; ?>
 
-<form method="post" action="<?= htmlspecialchars($formAction, ENT_QUOTES, "UTF-8") ?>" class="tree-collection-form" novalidate>
+<form method="post" action="<?= htmlspecialchars($formAction, ENT_QUOTES, "UTF-8") ?>" class="tree-collection-form" enctype="multipart/form-data" novalidate>
 <?= csrf_field() ?>
     <label for="tree_type_count">How many tree types does this farm have? *</label>
     <input id="tree_type_count" name="tree_type_count" type="text" inputmode="decimal" value="<?= (int)$treeTypeCount ?>" data-rules="required|number|int|min:1|max:50">
@@ -20,6 +20,12 @@
                 <input id="area_size_<?= $index ?>" type="text" inputmode="decimal" name="trees[<?= $index ?>][area_size]" value="<?= htmlspecialchars((string)($tree["area_size"] ?? ""), ENT_QUOTES, "UTF-8") ?>" data-rules="required|number|min:0.01"></div>
                 <div><label for="planting_year_<?= $index ?>">Planting Year *</label>
                 <input id="planting_year_<?= $index ?>" type="text" inputmode="decimal" name="trees[<?= $index ?>][planting_year]" value="<?= htmlspecialchars((string)($tree["planting_year"] ?? ""), ENT_QUOTES, "UTF-8") ?>" data-rules="required|number|int|min:1901|max:<?= (int)date("Y") ?>"></div>
+                <input type="hidden" name="trees[<?= $index ?>][image_path]" value="<?= htmlspecialchars((string)($tree["image_path"] ?? ""), ENT_QUOTES, "UTF-8") ?>">
+                <?php if (!empty($tree["image_path"])): ?>
+                    <div><label>Current photo</label><img src="<?= htmlspecialchars($tree["image_path"], ENT_QUOTES, "UTF-8") ?>" alt="Tree photo" style="width:140px;height:140px;object-fit:cover;border-radius:12px;"></div>
+                <?php endif; ?>
+                <div><label for="photo_<?= $index ?>">Tree photo (optional)</label>
+                <input id="photo_<?= $index ?>" name="trees[<?= $index ?>][photo]" type="file" accept="image/jpeg,image/png,image/webp"></div>
             </fieldset>
         <?php endforeach; ?>
     </div>
@@ -49,6 +55,21 @@
         return wrapper;
     }
 
+    function addPhoto(index) {
+        const wrapper = document.createElement('div');
+        const labelElement = document.createElement('label');
+        const inputId = `photo_${index}`;
+        labelElement.htmlFor = inputId;
+        labelElement.textContent = 'Tree photo (optional)';
+        const input = document.createElement('input');
+        input.id = inputId;
+        input.name = `trees[${index}][photo]`;
+        input.type = 'file';
+        input.accept = 'image/jpeg,image/png,image/webp';
+        wrapper.append(labelElement, input);
+        return wrapper;
+    }
+
     function makeCard(index) {
         const card = document.createElement('fieldset');
         card.className = 'tree-type-card';
@@ -59,6 +80,7 @@
         card.append(addField('Quantity', `trees[${index}][quantity]`, 'required|number|int|min:1'));
         card.append(addField('Area Size (hectares)', `trees[${index}][area_size]`, 'required|number|min:0.01'));
         card.append(addField('Planting Year', `trees[${index}][planting_year]`, `required|number|int|min:1901|max:${maxYear}`));
+        card.append(addPhoto(index));
         return card;
     }
 

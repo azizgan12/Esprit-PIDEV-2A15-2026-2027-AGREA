@@ -33,9 +33,12 @@ $status = $statusLabels[$order["status"]] ?? ucfirst((string)$order["status"]);
         * { box-sizing: border-box; }
         body { margin: 0; padding: 28px 24px 48px; background: #F6F8F5; color: #1F2A22; font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 12.5px; line-height: 1.55; }
         .toolbar { max-width: 820px; margin: 0 auto 16px; display: flex; gap: 10px; justify-content: flex-end; }
-        .btn { border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; text-decoration: none; display: inline-block; }
-        .btn.dark { background: #1F4531; color: #fff; }
-        .btn.light { background: #fff; color: #1F4531; border: 1px solid #D5E0D4; }
+        .btn { border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; text-decoration: none; display: inline-block; transition: background .18s ease, transform .18s ease; }
+        .btn.dark { background: #2f7a45; color: #fff; }
+        .btn.dark:hover { background: #276639; transform: translateY(-1px); }
+        .btn.light { background: #fff; color: #1d1d1f; border: 1px solid #e5e5ea; }
+        .btn.light:hover { background: #f5f5f7; }
+        .btn:focus-visible { outline: 2px solid rgba(47, 122, 69, .7); outline-offset: 3px; }
         .page { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #E4EAE2; border-radius: 14px; padding: 30px 32px; }
         .bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
         .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .04em; color: #1F4531; }

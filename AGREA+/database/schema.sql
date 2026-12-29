@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS `farms` (
   `area_size` decimal(10,2) NOT NULL,
   `latitude` decimal(10,7) DEFAULT NULL,
   `longitude` decimal(10,7) DEFAULT NULL,
+  `image_path` varchar(255) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`farm_id`),
   KEY `idx_farms_user` (`user_id`),
@@ -87,7 +88,8 @@ CREATE TABLE IF NOT EXISTS `farms` (
 
 ALTER TABLE `farms`
   ADD COLUMN IF NOT EXISTS `latitude` decimal(10,7) DEFAULT NULL,
-  ADD COLUMN IF NOT EXISTS `longitude` decimal(10,7) DEFAULT NULL;
+  ADD COLUMN IF NOT EXISTS `longitude` decimal(10,7) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `image_path` varchar(255) DEFAULT NULL;
 
 CREATE TABLE IF NOT EXISTS `trees` (
   `farm_tree_id` int(11) NOT NULL AUTO_INCREMENT,
@@ -96,10 +98,14 @@ CREATE TABLE IF NOT EXISTS `trees` (
   `quantity` int(11) NOT NULL DEFAULT 0,
   `area_size` decimal(10,2) NOT NULL DEFAULT 0.00,
   `planting_year` year(4) NOT NULL,
+  `image_path` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`farm_tree_id`),
   KEY `idx_trees_farm_id` (`farm_id`),
   CONSTRAINT `fk_trees_farm` FOREIGN KEY (`farm_id`) REFERENCES `farms` (`farm_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+ALTER TABLE `trees`
+  ADD COLUMN IF NOT EXISTS `image_path` varchar(255) DEFAULT NULL;
 
 CREATE TABLE IF NOT EXISTS `posts` (
   `post_id` int(11) NOT NULL AUTO_INCREMENT,
@@ -128,6 +134,7 @@ CREATE TABLE IF NOT EXISTS `comments` (
   `user_id` int(11) NOT NULL,
   `content` varchar(1000) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`comment_id`),
   KEY `idx_comments_post` (`post_id`,`created_at`),
   KEY `idx_comments_user` (`user_id`),
@@ -138,6 +145,7 @@ CREATE TABLE IF NOT EXISTS `comments` (
 CREATE TABLE IF NOT EXISTS `post_likes` (
   `post_id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
+  `reaction` varchar(16) NOT NULL DEFAULT 'like',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`post_id`,`user_id`),
   KEY `idx_likes_user` (`user_id`),
@@ -244,6 +252,7 @@ CREATE TABLE IF NOT EXISTS `commerce_products` (
   `unit` varchar(40) NOT NULL DEFAULT 'kg',
   `stock` int(10) unsigned NOT NULL DEFAULT 0,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `image_path` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
   PRIMARY KEY (`product_id`),
@@ -506,6 +515,7 @@ CREATE TABLE IF NOT EXISTS `farms` (
   `area_size` decimal(10,2) NOT NULL,
   `latitude` decimal(10,7) DEFAULT NULL,
   `longitude` decimal(10,7) DEFAULT NULL,
+  `image_path` varchar(255) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`farm_id`),
   KEY `idx_farms_user` (`user_id`),
@@ -514,7 +524,8 @@ CREATE TABLE IF NOT EXISTS `farms` (
 
 ALTER TABLE `farms`
   ADD COLUMN IF NOT EXISTS `latitude` decimal(10,7) DEFAULT NULL,
-  ADD COLUMN IF NOT EXISTS `longitude` decimal(10,7) DEFAULT NULL;
+  ADD COLUMN IF NOT EXISTS `longitude` decimal(10,7) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `image_path` varchar(255) DEFAULT NULL;
 
 CREATE TABLE IF NOT EXISTS `trees` (
   `farm_tree_id` int(11) NOT NULL AUTO_INCREMENT,
@@ -523,10 +534,14 @@ CREATE TABLE IF NOT EXISTS `trees` (
   `quantity` int(11) NOT NULL DEFAULT 0,
   `area_size` decimal(10,2) NOT NULL DEFAULT 0.00,
   `planting_year` year(4) NOT NULL,
+  `image_path` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`farm_tree_id`),
   KEY `idx_trees_farm_id` (`farm_id`),
   CONSTRAINT `fk_trees_farm` FOREIGN KEY (`farm_id`) REFERENCES `farms` (`farm_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+ALTER TABLE `trees`
+  ADD COLUMN IF NOT EXISTS `image_path` varchar(255) DEFAULT NULL;
 
 CREATE TABLE IF NOT EXISTS `posts` (
   `post_id` int(11) NOT NULL AUTO_INCREMENT,
@@ -555,6 +570,7 @@ CREATE TABLE IF NOT EXISTS `comments` (
   `user_id` int(11) NOT NULL,
   `content` varchar(1000) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`comment_id`),
   KEY `idx_comments_post` (`post_id`,`created_at`),
   KEY `idx_comments_user` (`user_id`),
@@ -565,6 +581,7 @@ CREATE TABLE IF NOT EXISTS `comments` (
 CREATE TABLE IF NOT EXISTS `post_likes` (
   `post_id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
+  `reaction` varchar(16) NOT NULL DEFAULT 'like',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`post_id`,`user_id`),
   KEY `idx_likes_user` (`user_id`),
@@ -671,6 +688,7 @@ CREATE TABLE IF NOT EXISTS `commerce_products` (
   `unit` varchar(40) NOT NULL DEFAULT 'kg',
   `stock` int(10) unsigned NOT NULL DEFAULT 0,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `image_path` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
   PRIMARY KEY (`product_id`),

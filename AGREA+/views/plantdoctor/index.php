@@ -118,7 +118,7 @@ $activeSeverity = (string)($active["severity"] ?? "");
                                 <form method="post" action="index.php?action=plantScanDelete&amp;id=<?= (int)$scan["scan_id"] ?>"
                                       onsubmit="return confirm('Delete this conversation and its photo?')" novalidate>
                                     <?= csrf_field() ?>
-                                    <button type="submit" title="Delete" aria-label="Delete this conversation">✕</button>
+                                    <button class="pd-rail-delete" type="submit" title="Delete" aria-label="Delete this conversation">✕</button>
                                 </form>
                             </div>
                         </li>

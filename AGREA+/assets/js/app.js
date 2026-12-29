@@ -278,6 +278,7 @@
         if (btn) {
             btn.innerHTML = theme === "dark" ? SUN : MOON;
             btn.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+            btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
         }
     }
 
@@ -297,9 +298,37 @@
         return document.querySelector("header.app-sidebar");
     }
 
+    function createThemeButton() {
+        var theme = document.createElement("button");
+        theme.id = "agr-theme-btn";
+        theme.className = "agr-theme-btn";
+        theme.type = "button";
+        theme.title = "Light / dark";
+        theme.addEventListener("click", function () {
+            var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+            applyTheme(isDark ? "light" : "dark");
+            try { window.localStorage.setItem("agrea-theme", isDark ? "light" : "dark"); } catch (e) {}
+            positionPill();
+        });
+        return theme;
+    }
+
     function addTopbarButtons() {
         var bar = topbar();
         if (!bar) {
+            var publicNav = document.querySelector(".lp-nav-links");
+            if (!document.getElementById("agr-theme-btn")) {
+                var publicTheme = createThemeButton();
+                if (publicNav) {
+                    publicTheme.classList.add("lp-theme-btn");
+                    var language = publicNav.querySelector(".lp-lang");
+                    publicNav.insertBefore(publicTheme, language);
+                } else {
+                    publicTheme.classList.add("agr-theme-floating");
+                    document.body.appendChild(publicTheme);
+                }
+            }
+            applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
             return;
         }
         var anchor = bar.querySelector(".account-menu") || bar.querySelector("nav");
@@ -315,18 +344,7 @@
         }
 
         if (!document.getElementById("agr-theme-btn")) {
-            var theme = document.createElement("button");
-            theme.id = "agr-theme-btn";
-            theme.className = "agr-theme-btn";
-            theme.type = "button";
-            theme.innerHTML = MOON;
-            theme.title = "Light / dark";
-            theme.addEventListener("click", function () {
-                var isDark = document.documentElement.getAttribute("data-theme") === "dark";
-                applyTheme(isDark ? "light" : "dark");
-                try { window.localStorage.setItem("agrea-theme", isDark ? "light" : "dark"); } catch (e) {}
-                positionPill();
-            });
+            var theme = createThemeButton();
             bar.insertBefore(theme, anchor);
         }
         applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");

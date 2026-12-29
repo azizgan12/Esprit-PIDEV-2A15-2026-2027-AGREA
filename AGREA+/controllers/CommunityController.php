@@ -24,7 +24,7 @@ class CommunityController
 
     public function __construct()
     {
-        // Reddit-style tables: votes, comment likes, saves, awards, replies, best answer.
+        // Community support tables: votes, reactions, comment likes, saves, awards, replies, best answer.
         try {
             require_once __DIR__ . "/../config/database.php";
             $setup = (new Database())->connect();
@@ -44,6 +44,10 @@ class CommunityController
                     PRIMARY KEY (comment_id, user_id)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             ");
+            $reactionColumn = $setup->query("SHOW COLUMNS FROM post_likes LIKE 'reaction'")->fetch();
+            if (!$reactionColumn) {
+                $setup->exec("ALTER TABLE post_likes ADD COLUMN reaction VARCHAR(16) NOT NULL DEFAULT 'like'");
+            }
             $setup->exec("
                 CREATE TABLE IF NOT EXISTS post_saves (
                     post_id INT NOT NULL,
@@ -63,6 +67,9 @@ class CommunityController
             ");
             try {
                 $setup->exec("ALTER TABLE comments ADD COLUMN IF NOT EXISTS parent_id INT NULL DEFAULT NULL");
+            } catch (Throwable $ignored) {}
+            try {
+                $setup->exec("ALTER TABLE comments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP NULL DEFAULT NULL");
             } catch (Throwable $ignored) {}
             try {
                 $setup->exec("ALTER TABLE posts ADD COLUMN IF NOT EXISTS best_comment_id INT NULL DEFAULT NULL");
@@ -254,10 +261,10 @@ class CommunityController
                            (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS like_count,
                            (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count,
                            (SELECT COUNT(*) FROM post_downvotes d WHERE d.post_id = p.post_id) AS downvotes,
-                           EXISTS(SELECT 1 FROM post_downvotes d2
-                                  WHERE d2.post_id = p.post_id AND d2.user_id = ?) AS disliked,
-                           EXISTS(SELECT 1 FROM post_likes l2
-                                  WHERE l2.post_id = p.post_id AND l2.user_id = ?) AS liked
+        EXISTS(SELECT 1 FROM post_downvotes d2
+                WHERE d2.post_id = p.post_id AND d2.user_id = ?) AS disliked,
+        EXISTS(SELECT 1 FROM post_likes l2
+                WHERE l2.post_id = p.post_id AND l2.user_id = ?) AS liked
                     FROM posts p
                     JOIN users u ON u.user_id = p.user_id
                     $where
@@ -293,7 +300,8 @@ class CommunityController
                 $ids = array_map(static fn($p) => (int)$p["post_id"], $posts);
                 $in = implode(",", array_fill(0, count($ids), "?"));
                 $cStmt = $this->pdo->prepare(
-                    "SELECT c.comment_id, c.post_id, c.user_id, c.content, c.created_at,
+                    "SELECT c.comment_id, c.post_id, c.user_id, c.content, c.created_at, c.updated_at,
+                            c.parent_id,
                             TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS age_seconds,
                             u.name, u.role, u.profile_picture,
                             (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.comment_id) AS like_count,
@@ -596,9 +604,10 @@ class CommunityController
                    u.name, u.role, u.profile_picture,
                    (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS like_count,
                    (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count,
-                   (SELECT COUNT(*) FROM post_downvotes d WHERE d.post_id = p.post_id) AS downvotes,
-                   EXISTS(SELECT 1 FROM post_likes l2 WHERE l2.post_id = p.post_id AND l2.user_id = ?) AS liked,
-                   EXISTS(SELECT 1 FROM post_downvotes d2 WHERE d2.post_id = p.post_id AND d2.user_id = ?) AS disliked
+        EXISTS(SELECT 1 FROM post_downvotes d2
+                WHERE d2.post_id = p.post_id AND d2.user_id = ?) AS disliked,
+        EXISTS(SELECT 1 FROM post_likes l2
+                WHERE l2.post_id = p.post_id AND l2.user_id = ?) AS liked
             FROM posts p JOIN users u ON u.user_id = p.user_id
             WHERE p.post_id = ?
         ");
@@ -612,7 +621,7 @@ class CommunityController
         }
 
         $commentsStmt = $this->pdo->prepare("
-            SELECT c.comment_id, c.post_id, c.user_id, c.content, c.parent_id, c.created_at,
+            SELECT c.comment_id, c.post_id, c.user_id, c.content, c.parent_id, c.created_at, c.updated_at,
                    TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS age_seconds,
                    u.name, u.role, u.profile_picture,
                    (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.comment_id) AS like_count,
@@ -888,19 +897,58 @@ class CommunityController
 
         $postId = (int)($_POST["post_id"] ?? 0);
         $userId = (int)$_SESSION["user_id"];
+        $reaction = strtolower(trim((string)($_POST["reaction"] ?? "like")));
+        $allowedReactions = ["like", "love", "haha", "sad", "angry"];
+        $isAjax = ($_SERVER["HTTP_X_REQUESTED_WITH"] ?? "") === "fetch";
 
         if (!$this->findPost($postId)) {
+            if ($isAjax) {
+                http_response_code(404);
+                header("Content-Type: application/json; charset=utf-8");
+                echo json_encode(["error" => "This post no longer exists."]);
+                exit;
+            }
             $this->flash("error", "This post no longer exists.");
             $this->backToFeed();
         }
 
-        $delete = $this->pdo->prepare("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?");
-        $delete->execute([$postId, $userId]);
+        if (!in_array($reaction, $allowedReactions, true)) {
+            if ($isAjax) {
+                http_response_code(422);
+                header("Content-Type: application/json; charset=utf-8");
+                echo json_encode(["error" => "Choose a valid reaction."]);
+                exit;
+            }
+            $this->flash("error", "Choose a valid reaction.");
+            $this->backToFeed($postId);
+        }
 
-        if ($delete->rowCount() === 0) {
-            $this->pdo->prepare(
-                "INSERT IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)"
-            )->execute([$postId, $userId]);
+        $currentStmt = $this->pdo->prepare("SELECT reaction FROM post_likes WHERE post_id = ? AND user_id = ?");
+        $currentStmt->execute([$postId, $userId]);
+        $currentReaction = $currentStmt->fetchColumn();
+
+        if ($currentReaction === $reaction) {
+            $this->pdo->prepare("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?")->execute([$postId, $userId]);
+            $currentReaction = null;
+        } else {
+            $this->pdo->prepare("
+                INSERT INTO post_likes (post_id, user_id, reaction)
+                VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE reaction = VALUES(reaction)
+            ")->execute([$postId, $userId, $reaction]);
+            $currentReaction = $reaction;
+        }
+
+        if ($isAjax) {
+            $countStmt = $this->pdo->prepare("SELECT COUNT(*) FROM post_likes WHERE post_id = ?");
+            $countStmt->execute([$postId]);
+            header("Content-Type: application/json; charset=utf-8");
+            echo json_encode([
+                "ok" => true,
+                "reaction" => $currentReaction,
+                "count" => (int)$countStmt->fetchColumn(),
+            ]);
+            exit;
         }
 
         $this->backToFeed($postId);
@@ -946,6 +994,38 @@ class CommunityController
         }
 
         $this->backToFeed($postId, true);
+    }
+
+    // Only the comment author can edit their own comment.
+    public function editComment()
+    {
+        $this->requireLogin();
+        $this->requirePostMethod();
+
+        $id = (int)($_POST["comment_id"] ?? 0);
+        $content = trim($_POST["content"] ?? "");
+        $stmt = $this->pdo->prepare("SELECT comment_id, post_id, user_id FROM comments WHERE comment_id = ?");
+        $stmt->execute([$id]);
+        $comment = $stmt->fetch();
+
+        if (!$comment) {
+            $this->flash("error", "This comment no longer exists.");
+        } elseif ((int)$comment["user_id"] !== (int)$_SESSION["user_id"]) {
+            $this->flash("error", "You can only edit your own comments.");
+        } elseif ($content === "") {
+            $this->flash("error", "A comment cannot be empty.");
+        } elseif ($this->len($content) > self::COMMENT_MAX) {
+            $this->flash("error", "A comment can contain at most " . self::COMMENT_MAX . " characters.");
+        } else {
+            $update = $this->pdo->prepare(
+                "UPDATE comments SET content = ?, updated_at = NOW()
+                 WHERE comment_id = ? AND user_id = ?"
+            );
+            $update->execute([$content, $id, (int)$_SESSION["user_id"]]);
+            $this->flash("success", "Your comment was updated.");
+        }
+
+        $this->backToFeed($comment ? (int)$comment["post_id"] : null, true);
     }
 
     // Comment author, post author or administrator

@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="assets/css/apple.css?v=<?= filemtime(__DIR__ . "/../../assets/css/apple.css") ?>">
 </head>
 
-<body class="auth-page">
+<body class="auth-page agrea-auth">
 
 <div class="auth-shell">
 
@@ -22,9 +22,9 @@
         <div class="auth-container">
             <p class="auth-back"><a href="index.php?action=landing">← AGREA</a></p>
 
-            <h1>AGREA</h1>
-            <h2>Create your account</h2>
-            <p>Join AGREA and grow a greener future.</p>
+            <p class="login-eyebrow">AGREA MEMBER ACCESS</p>
+            <h1>Create your account</h1>
+            <p class="login-intro">Join AGREA and grow a greener future.</p>
 
             <?php if (!empty($error)): ?>
                 <div class="error" role="alert">

@@ -24,7 +24,7 @@ class LoginSecurity
     /**
      * The method really applied at sign-in. A choice that can no longer work
      * (phone removed, no secret) falls back to email so the account is never
-     * silently left with less protection. Administrators always need a step.
+     * silently left with less protection. Administrator accounts use password-only sign-in.
      */
     public function effectiveMethod(array $user): string
     {
@@ -32,21 +32,22 @@ class LoginSecurity
         $isAdmin = ($user["role"] ?? "") === "admin";
         $method = (string)($user["login_method"] ?? "");
 
+        if ($isAdmin) {
+            return "none";
+        }
+
         if (!isset(self::METHODS[$method])) {
             // Never chosen: keep the behaviour accounts had before this setting.
             if ($hasPhone) {
                 return "sms";
             }
-            return $isAdmin || (int)($user["two_factor_enabled"] ?? 0) === 1 ? "email" : "none";
+            return (int)($user["two_factor_enabled"] ?? 0) === 1 ? "email" : "none";
         }
         if ($method === "sms" && !$hasPhone) {
             return "email";
         }
         if ($method === "app" && empty($user["totp_secret"])) {
             return "email";
-        }
-        if ($method === "none" && $isAdmin) {
-            return $hasPhone ? "sms" : "email";
         }
         return $method;
     }

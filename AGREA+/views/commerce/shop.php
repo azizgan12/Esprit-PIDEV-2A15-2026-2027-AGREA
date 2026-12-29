@@ -56,6 +56,11 @@ unset($_SESSION["notify_flash"]);
                 $available = (int)$product["stock"] > 0;
                 ?>
                 <article class="eq-card">
+                    <?php if (!empty($product["image_path"])): ?>
+                        <div class="eq-card-media">
+                            <img src="<?= $e($product["image_path"]) ?>" alt="<?= $e($product["name"]) ?>" loading="lazy">
+                        </div>
+                    <?php endif; ?>
                     <div class="eq-card-body">
                         <span class="eq-card-category"><?= $e(CommerceController::CATEGORIES[$product["category"]] ?? "Product") ?></span>
                         <h3 data-no-translate><?= $e($product["name"]) ?></h3>
@@ -65,6 +70,11 @@ unset($_SESSION["notify_flash"]);
                         <p>Seller: <?= $e($product["seller_name"]) ?> · <?= $available ? "In stock: " . (int)$product["stock"] : "Out of stock" ?></p>
                         <?php if ($canManage): ?>
                             <a class="primary-action" href="index.php?action=productSave&amp;id=<?= (int)$product["product_id"] ?>">Edit product</a>
+                            <form method="post" action="index.php?action=productDelete" onsubmit="return confirm('Delete this product and its photo?')" novalidate>
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="product_id" value="<?= (int)$product["product_id"] ?>">
+                                <button class="text-danger" type="submit">Delete product</button>
+                            </form>
                         <?php endif; ?>
                         <?php if (!$canManage && !$available): ?>
                             <form class="agr-watch-form" method="post" action="index.php?action=watchItem">

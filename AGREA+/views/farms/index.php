@@ -26,6 +26,9 @@
         <div class="farm-grid">
             <?php foreach ($farms as $farm): ?>
                 <article class="farm-card">
+                    <?php if (!empty($farm["image_path"])): ?>
+                        <img src="<?= htmlspecialchars($farm["image_path"], ENT_QUOTES, "UTF-8") ?>" alt="<?= htmlspecialchars($farm["farm_name"], ENT_QUOTES, "UTF-8") ?>" style="width:100%;height:180px;object-fit:cover;border-radius:12px;">
+                    <?php endif; ?>
                     <h3 data-no-translate><?= htmlspecialchars($farm["farm_name"], ENT_QUOTES, "UTF-8") ?></h3>
                     <p data-no-translate><?= htmlspecialchars($farm["location"], ENT_QUOTES, "UTF-8") ?></p>
                     <p><strong>Area:</strong> <?= htmlspecialchars((string)$farm["area_size"], ENT_QUOTES, "UTF-8") ?> ha</p>

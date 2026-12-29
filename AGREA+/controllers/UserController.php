@@ -1350,6 +1350,74 @@ public function home()
     $platformSettings = agrea_platform_settings($this->pdo);
     $siteName = $platformSettings["site_name"];
     $announcement = $platformSettings["announcement"];
+    $month = (int)date("n");
+    $seasonKey = $month <= 2 || $month === 12
+        ? "winter"
+        : ($month <= 5 ? "spring" : ($month <= 8 ? "summer" : "autumn"));
+    $locale = agrea_locale();
+    $seasonNotes = [
+        "en" => [
+            "winter" => ["label" => "Winter", "headline" => "A quieter season is a good time to prepare.", "tasks" => ["Review tree health and note any changes.", "Check irrigation lines and stored equipment.", "Prepare a supply list for the next planting cycle."]],
+            "spring" => ["label" => "Spring", "headline" => "New growth deserves a little extra attention.", "tasks" => ["Check soil moisture regularly.", "Inspect young leaves for changes.", "Keep planting and maintenance notes up to date."]],
+            "summer" => ["label" => "Summer", "headline" => "Keep an eye on heat, water and field conditions.", "tasks" => ["Plan irrigation for cooler hours.", "Check plants for signs of heat stress.", "Record harvest dates and field observations."]],
+            "autumn" => ["label" => "Autumn", "headline" => "A season to review the harvest and plan ahead.", "tasks" => ["Prepare a simple harvest checklist.", "Review storage and equipment before harvest.", "Update tree and production records."]],
+        ],
+        "fr" => [
+            "winter" => ["label" => "Hiver", "headline" => "La période calme est idéale pour préparer la suite.", "tasks" => ["Vérifiez l’état des arbres et notez les changements.", "Contrôlez l’irrigation et le matériel rangé.", "Préparez la liste des besoins pour le prochain cycle."]],
+            "spring" => ["label" => "Printemps", "headline" => "Les nouvelles pousses méritent une attention régulière.", "tasks" => ["Surveillez régulièrement l’humidité du sol.", "Observez les jeunes feuilles.", "Mettez à jour vos notes de plantation et d’entretien."]],
+            "summer" => ["label" => "Été", "headline" => "Gardez un œil sur la chaleur, l’eau et vos cultures.", "tasks" => ["Planifiez l’irrigation aux heures plus fraîches.", "Repérez les signes de stress thermique.", "Notez les récoltes et observations du terrain."]],
+            "autumn" => ["label" => "Automne", "headline" => "Le moment de faire le bilan et de préparer la récolte.", "tasks" => ["Préparez une liste simple pour la récolte.", "Vérifiez le stockage et le matériel.", "Mettez à jour les données des arbres et des récoltes."]],
+        ],
+        "ar" => [
+            "winter" => ["label" => "الشتاء", "headline" => "الفترة الهادئة فرصة جيدة للتحضير.", "tasks" => ["راجع صحة الأشجار وسجّل أي تغييرات.", "تحقّق من قنوات الري والمعدات المخزّنة.", "حضّر قائمة احتياجات الموسم القادم."]],
+            "spring" => ["label" => "الربيع", "headline" => "النمو الجديد يحتاج إلى متابعة منتظمة.", "tasks" => ["راقب رطوبة التربة بانتظام.", "تفقد الأوراق الجديدة.", "حدّث ملاحظات الزراعة والصيانة."]],
+            "summer" => ["label" => "الصيف", "headline" => "تابع الحرارة والماء وحالة الحقول.", "tasks" => ["خطط للري في الساعات الأبرد.", "راقب علامات الإجهاد الحراري.", "سجّل مواعيد الحصاد وملاحظات الحقل."]],
+            "autumn" => ["label" => "الخريف", "headline" => "وقت مراجعة الموسم والاستعداد للحصاد.", "tasks" => ["حضّر قائمة بسيطة للحصاد.", "راجع أماكن التخزين والمعدات.", "حدّث سجلات الأشجار والإنتاج."]],
+        ],
+    ];
+    $dashboardSeason = $seasonNotes[$locale][$seasonKey] ?? $seasonNotes["en"][$seasonKey];
+    $farms = [];
+    $farmStats = ["count" => 0, "area" => 0.0, "trees" => 0];
+
+    if ($user["role"] === "farmer") {
+        $farmStmt = $this->pdo->prepare("SELECT * FROM farms WHERE user_id = ? ORDER BY farm_id DESC");
+        $farmStmt->execute([(int)$user["user_id"]]);
+        $farms = $farmStmt->fetchAll(PDO::FETCH_ASSOC);
+        $farmStats["count"] = count($farms);
+
+        if ($farms) {
+            $farmStats["area"] = array_sum(array_map(
+                static function (array $farm): float {
+                    return (float)($farm["area_size"] ?? 0);
+                },
+                $farms
+            ));
+
+            if ($this->pdo->query("SHOW TABLES LIKE 'trees'")->fetchColumn()) {
+                $farmIds = array_map("intval", array_column($farms, "farm_id"));
+                $placeholders = implode(",", array_fill(0, count($farmIds), "?"));
+                $treeStmt = $this->pdo->prepare(
+                    "SELECT farm_id, COALESCE(SUM(quantity), 0) AS tree_count
+                     FROM trees
+                     WHERE farm_id IN ($placeholders)
+                     GROUP BY farm_id"
+                );
+                $treeStmt->execute($farmIds);
+                $treeCounts = array_column($treeStmt->fetchAll(PDO::FETCH_ASSOC), "tree_count", "farm_id");
+
+                foreach ($farms as &$farm) {
+                    $farm["tree_count"] = (int)($treeCounts[$farm["farm_id"]] ?? 0);
+                    $farmStats["trees"] += $farm["tree_count"];
+                }
+                unset($farm);
+            } else {
+                foreach ($farms as &$farm) {
+                    $farm["tree_count"] = 0;
+                }
+                unset($farm);
+            }
+        }
+    }
 
     if ($user["role"] === "admin") {
         $counts = $this->pdo->query(
@@ -1367,8 +1435,7 @@ public function home()
         return;
     }
 
-    header("Location: index.php?action=community");
-    exit;
+    require __DIR__ . "/../views/frontoffice/home.php";
 }
 
 public function profile()
@@ -1484,8 +1551,8 @@ public function securitySettings()
 
         if (!isset(LoginSecurity::METHODS[$method])) {
             $message = "Choose a valid sign-in method.";
-        } elseif ($method === "none" && $user["role"] === "admin") {
-            $message = "Administrator accounts must keep a second sign-in step.";
+        } elseif ($user["role"] === "admin" && $method !== "none") {
+            $message = "Administrator sign-in uses password only.";
         } elseif ($method === "sms" && trim((string)($user["phone_number"] ?? "")) === "") {
             $message = "Add a phone number to your profile before choosing SMS codes.";
         } elseif ($method === "email" && (int)$user["email_verified"] !== 1) {
