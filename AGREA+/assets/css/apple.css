@@ -1417,3 +1417,79 @@ html[data-theme="dark"] .eq-apply:hover,
 html[data-theme="dark"] .rd-publish:hover { background: var(--green-hover); border-color: var(--green-hover); }
 html[data-theme="dark"] .rd-title,
 html[data-theme="dark"] .rd-title a { color: #f5f5f7 !important; }
+
+/* ---------------------------------------------------------------- plant doctor / paywall dark fixes */
+html[data-theme="dark"] .pd-shell { background: #1c1c1e; border-color: #38383a; }
+html[data-theme="dark"] .pd-panel { background: #1c1c1e; border-color: #38383a; }
+html[data-theme="dark"] .pd-compose { background: #1c1c1e; border-top-color: #38383a; }
+html[data-theme="dark"] .pd-compose-attach { background: #2c2c2e; border-color: #38383a; color: #e5e5ea; }
+html[data-theme="dark"] .pd-compose-input { background: #2c2c2e; border-color: #38383a; color: #f5f5f7; }
+html[data-theme="dark"] .pd-compose-input:focus { background: #2c2c2e; }
+html[data-theme="dark"] .pd-composer { background: #1c1c1e; border-top-color: #38383a; }
+html[data-theme="dark"] .pd-composer input { background: #2c2c2e; border-color: #38383a; color: #f5f5f7; }
+html[data-theme="dark"] .pay-badges li { background: #1c1c1e; border-color: #38383a; color: #e5e5ea; }
+html[data-theme="dark"] .pay-steps { background: #1c1c1e; border-color: #38383a; }
+html[data-theme="dark"] .pay-steps h3 { color: #a1a1a6; }
+html[data-theme="dark"] .pay-steps li > span { background: #2c2c2e; color: #e5e5ea; }
+html[data-theme="dark"] .pay-steps strong { color: #f5f5f7; }
+html[data-theme="dark"] .pay-faq details { background: #1c1c1e; border-color: #38383a; }
+html[data-theme="dark"] .pd-lib-chip { background: #2c2c2e; color: #e5e5ea; }
+html[data-theme="dark"] .pagination button { background: #2c2c2e; color: #f5f5f7; border-color: #38383a; }
+html[data-theme="dark"] .pd-lib-search input { background: #1c1c1e; color: #f5f5f7; }
+
+/* ---------------------------------------------------------------- softer cards (both themes) */
+.rd-card, .post-card, .pd-card, .pd-lib-card, .pay-card, .pay-tile, .eq-card, .farm-card, .dashboard-card,
+.dashboard-section, .admin-stat-card, .users-table-container, .prof-card, .training-card, .complaint-card,
+.tree-type-card, .pd-shell, .pd-panel, .pd-rail, .eq-inbox li a, .eq-chat-thread, .rd-composer, .rd-comments {
+    border-radius: 22px;
+}
+.rd-card, .pd-lib-card, .pay-card, .pay-tile, .pd-shell, .pd-rail, .dashboard-section, .dashboard-card,
+.farm-card, .eq-card, .users-table-container, .complaint-card, .training-card, .tree-type-card, .prof-card {
+    transition: box-shadow .25s ease, border-color .25s ease, transform .25s ease;
+}
+
+/* ---------------------------------------------------------------- soft, easy-to-click controls (site-wide) */
+button, input[type="submit"], input[type="button"], input[type="reset"], a.primary-action, a.pd-btn-ghost,
+a.pd-btn-dark, a.rd-action, a.rd-file-btn, .eq-apply, .eq-near-btn, .rd-publish, .pagination button,
+.pd-compose-send, .bot-send, .eq-search button, .rd-search button, .rd-best-btn, .rd-clike, .rd-arrow,
+.rd-sort a, .com-sort a, .eq-filter, .pd-lib-type, .lp-btn, .pd-rail-new, .sidebar-toggle {
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease, transform .12s ease, opacity .2s ease;
+}
+button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class]) {
+    border-radius: 14px;
+    font: inherit;
+    font-weight: 700;
+}
+/* comfortable target sizes */
+a.primary-action, a.pd-btn-ghost, a.pd-btn-dark,
+.primary-action, .pd-btn-ghost, .pd-btn-dark, .eq-apply, .eq-near-btn, .rd-publish, .pagination button,
+.pd-compose-send, .bot-send, .eq-search button, .rd-search button, .rd-composer button, .rd-comment-foot .rd-best-btn,
+.rd-best-form button, form button[type="submit"]:not(.rd-arrow):not(.rd-clike):not(.rd-best-btn):not(.text-danger):not(.eq-filter) {
+    min-height: 40px;
+}
+a.primary-action, a.pd-btn-ghost, a.pd-btn-dark { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.rd-arrow, .rd-clike, .rd-best-btn, .rd-button, .rd-search-submit { min-width: 34px; min-height: 34px; }
+.rd-search-submit, .rd-search button, .eq-search button { min-width: 44px; }
+.eq-filter, .pd-lib-type, .rd-sort a, .com-sort a, .lp-btn, .rd-action, .rd-file-btn { display: inline-flex; align-items: center; justify-content: center; }
+.eq-filter, .pd-lib-type, .rd-sort a, .com-sort a { min-height: 36px; }
+button:active, .primary-action:active, .rd-action:active, .eq-filter:active, .com-sort a:active,
+.pd-lib-type:active, .lp-btn:active, .rd-search-submit:active, .rd-arrow:active, .rd-clike:active {
+    transform: scale(.97);
+}
+button:focus-visible, a:focus-visible, input[type="submit"]:focus-visible, [role="button"]:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+}
+.rd-action:hover, .rd-file-btn:hover, .eq-near-btn:hover, .pagination button:hover, .pd-lib-type:hover {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
+}
+html[data-theme="dark"] .rd-action:hover, html[data-theme="dark"] .rd-file-btn:hover,
+html[data-theme="dark"] .eq-near-btn:hover, html[data-theme="dark"] .pagination button:hover,
+html[data-theme="dark"] .pd-lib-type:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+@media (prefers-reduced-motion: reduce) {
+    button, .primary-action, .rd-action, .lp-btn, .eq-filter, .com-sort a, .pd-lib-type { transition: none; }
+    button:active, .primary-action:active, .rd-action:active { transform: none; }
+}
