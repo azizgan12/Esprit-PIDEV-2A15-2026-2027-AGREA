@@ -124,6 +124,11 @@ class EquipmentController
 
         $category = (string)($_GET["category"] ?? "");
         $search = trim((string)($_GET["q"] ?? ""));
+        $condition = (string)($_GET["condition"] ?? "");
+        $availableOnly = isset($_GET["available"]) && $_GET["available"] !== "";
+        $min = trim((string)($_GET["min"] ?? ""));
+        $max = trim((string)($_GET["max"] ?? ""));
+        $sort = (string)($_GET["sort"] ?? "newest");
 
         $sql = "
             SELECT e.*, u.name AS owner_name
@@ -138,11 +143,39 @@ class EquipmentController
             $params[] = $category;
         }
         if ($search !== "") {
-            $sql .= " AND (e.name LIKE ? OR e.brand LIKE ? OR e.description LIKE ?)";
+            $sql .= " AND (e.name LIKE ? OR e.brand LIKE ? OR e.description LIKE ? OR e.location LIKE ?)";
             $like = "%" . $search . "%";
-            array_push($params, $like, $like, $like);
+            array_push($params, $like, $like, $like, $like);
         }
-        $sql .= " ORDER BY e.available DESC, e.equipment_id DESC";
+        if (isset(self::CONDITIONS[$condition])) {
+            $sql .= " AND e.condition_status = ?";
+            $params[] = $condition;
+        }
+        if ($availableOnly) {
+            $sql .= " AND e.available = 1 AND e.quantity > 0";
+        }
+        if ($min !== "" && is_numeric($min)) {
+            $sql .= " AND e.price >= ?";
+            $params[] = (float)$min;
+        }
+        if ($max !== "" && is_numeric($max)) {
+            $sql .= " AND e.price <= ?";
+            $params[] = (float)$max;
+        }
+
+        switch ($sort) {
+            case "price_asc":
+                $sql .= " ORDER BY (e.price IS NULL), e.price ASC, e.equipment_id DESC";
+                break;
+            case "price_desc":
+                $sql .= " ORDER BY (e.price IS NULL), e.price DESC, e.equipment_id DESC";
+                break;
+            case "name":
+                $sql .= " ORDER BY e.name ASC";
+                break;
+            default:
+                $sql .= " ORDER BY e.available DESC, e.equipment_id DESC";
+        }
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -156,6 +189,11 @@ class EquipmentController
         }
         $pager = new Paginator(count($items));
         $items = $pager->slice($items);
+
+        if (isset($_GET["partial"])) {
+            require __DIR__ . "/../views/equipment/_results.php";
+            return;
+        }
 
         require __DIR__ . "/../views/equipment/index.php";
     }
@@ -252,6 +290,11 @@ class EquipmentController
                     $equipmentId = (int)$this->pdo->lastInsertId();
                 }
 
+                require_once __DIR__ . "/../config/notify.php";
+                $wasUnavailable = $item === null || !(int)$item["available"] || (int)$item["quantity"] < 1;
+                if ((int)$available === 1 && $wasUnavailable) {
+                    agrea_notify_watchers($this->pdo, "equipment", (int)$equipmentId, "Equipment available", $name . " is available now.", "index.php?action=equipmentItem&id=" . (int)$equipmentId);
+                }
                 header("Location: index.php?action=equipmentItem&id=" . $equipmentId);
                 exit;
             }
@@ -282,6 +325,11 @@ class EquipmentController
             header("Location: index.php?action=equipment");
             exit;
         }
+
+        require_once __DIR__ . "/../config/notify.php";
+        $watching = agrea_is_watching($this->pdo, (int)$_SESSION["user_id"], "equipment", (int)$equipmentId);
+        $notifyFlash = $_SESSION["notify_flash"] ?? null;
+        unset($_SESSION["notify_flash"]);
 
         $stmt = $this->pdo->prepare("
             SELECT e.*, u.name AS owner_name, u.mail AS owner_mail

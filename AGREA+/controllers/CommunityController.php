@@ -149,6 +149,13 @@ class CommunityController
         $currentUserId = (int)$_SESSION["user_id"];
         $isAdmin = $this->isAdmin();
 
+        $sort = (string)($_GET["sort"] ?? "new");
+        if (!in_array($sort, ["new", "top", "discussed"], true)) {
+            $sort = "new";
+        }
+        $categoryCounts = [];
+        $topMembers = [];
+
         if ($tablesReady) {
             $category = $_GET["category"] ?? "";
             if (!isset($categories[$category])) {
@@ -191,11 +198,26 @@ class CommunityController
                     FROM posts p
                     JOIN users u ON u.user_id = p.user_id
                     $where
-                    ORDER BY p.pinned DESC, p.created_at DESC, p.post_id DESC
+                    ORDER BY " . ($sort === "top"
+                        ? "p.pinned DESC, like_count DESC, comment_count DESC, p.created_at DESC"
+                        : ($sort === "discussed"
+                            ? "p.pinned DESC, comment_count DESC, like_count DESC, p.created_at DESC"
+                            : "p.pinned DESC, p.created_at DESC, p.post_id DESC")) . "
                     LIMIT $limit OFFSET $offset";
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute(array_merge([$currentUserId], $params));
             $posts = $stmt->fetchAll();
+
+            foreach ($this->pdo->query("SELECT category, COUNT(*) AS c FROM posts GROUP BY category")->fetchAll() as $row) {
+                $categoryCounts[$row["category"]] = (int)$row["c"];
+            }
+            $topMembers = $this->pdo->query("
+                SELECT u.name, u.role, u.profile_picture, COUNT(p.post_id) AS posts,
+                       (SELECT COUNT(*) FROM post_likes l JOIN posts pp ON pp.post_id = l.post_id WHERE pp.user_id = u.user_id) AS likes
+                FROM users u JOIN posts p ON p.user_id = u.user_id
+                GROUP BY u.user_id, u.name, u.role, u.profile_picture
+                ORDER BY posts DESC, likes DESC LIMIT 5
+            ")->fetchAll();
 
             if ($posts) {
                 $ids = array_map(static fn($p) => (int)$p["post_id"], $posts);

@@ -4,6 +4,8 @@ $e = function ($value): string {
 };
 $error = $_SESSION["commerce_error"] ?? "";
 unset($_SESSION["commerce_error"]);
+$notifyFlash = $_SESSION["notify_flash"] ?? null;
+unset($_SESSION["notify_flash"]);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -28,6 +30,7 @@ unset($_SESSION["commerce_error"]);
         </div>
     </header>
     <?php if ($error !== ""): ?><p class="error" role="alert"><?= $e($error) ?></p><?php endif; ?>
+    <?php if (!empty($notifyFlash)): ?><p class="agr-notify-flash" role="status"><?= $e($notifyFlash) ?></p><?php endif; ?>
     <nav aria-label="Product categories">
         <a href="index.php?action=shop">All</a>
         <?php foreach (CommerceController::CATEGORIES as $key => $label): ?>
@@ -61,6 +64,15 @@ unset($_SESSION["commerce_error"]);
                         <p>Seller: <?= $e($product["seller_name"]) ?> · <?= $available ? "In stock: " . (int)$product["stock"] : "Out of stock" ?></p>
                         <?php if ($canManage): ?>
                             <a class="primary-action" href="index.php?action=productSave&amp;id=<?= (int)$product["product_id"] ?>">Edit product</a>
+                        <?php endif; ?>
+                        <?php if (!$canManage && !$available): ?>
+                            <form class="agr-watch-form" method="post" action="index.php?action=watchItem">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="type" value="product">
+                                <input type="hidden" name="item_id" value="<?= (int)$product["product_id"] ?>">
+                                <input type="hidden" name="back" value="index.php?action=shop">
+                                <button class="agr-watch-btn" type="submit">Notify me when back in stock</button>
+                            </form>
                         <?php endif; ?>
                         <?php if (!$isSeller && $available && (int)$product["is_active"]): ?>
                             <form method="post" action="index.php?action=cartAdd" novalidate>

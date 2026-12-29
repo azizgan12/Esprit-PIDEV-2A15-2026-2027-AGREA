@@ -82,6 +82,20 @@ switch ($action) {
         $controller->login();
         break;
 
+    case "passkeyLoginOptions":
+    case "passkeyLogin":
+    case "passkeyRegisterOptions":
+    case "passkeyRegister":
+    case "passkeyDelete":
+        require_once "controllers/UserController.php";
+        $controller = new UserController();
+        if ($action === "passkeyLoginOptions") $controller->passkeyLoginOptions();
+        elseif ($action === "passkeyLogin") $controller->passkeyLogin();
+        elseif ($action === "passkeyRegisterOptions") $controller->passkeyRegisterOptions();
+        elseif ($action === "passkeyRegister") $controller->passkeyRegister();
+        else $controller->passkeyDelete();
+        break;
+
     case "home":
         require_once "controllers/UserController.php";
         $controller = new UserController();
@@ -250,6 +264,26 @@ switch ($action) {
         $controller->plantReminderDone();
         break;
 
+    case "chatbot":
+    case "chatbotSend":
+    case "chatbotReset":
+        require_once "controllers/AssistantController.php";
+        $controller = new AssistantController();
+        if ($action === "chatbotSend") $controller->chatbotSend();
+        elseif ($action === "chatbotReset") $controller->chatbotReset();
+        else $controller->chatbot();
+        break;
+
+    case "notificationsApi":
+    case "notificationsRead":
+    case "watchItem":
+        require_once "controllers/NotificationController.php";
+        $controller = new NotificationController();
+        if ($action === "notificationsApi") $controller->notificationsApi();
+        elseif ($action === "notificationsRead") $controller->notificationsRead();
+        else $controller->watchItem();
+        break;
+
     case "plantScanSave":
     case "plantScan":
     case "plantScanAnalyze":
@@ -358,6 +392,7 @@ switch ($action) {
     case "checkout":
     case "myOrders":
     case "sellerOrders":
+    case "orderInvoice":
     case "orderStatus":
         require_once "controllers/CommerceController.php";
         $controller = new CommerceController();
@@ -369,6 +404,7 @@ switch ($action) {
         elseif ($action === "checkout") $controller->checkout();
         elseif ($action === "myOrders") $controller->myOrders();
         elseif ($action === "sellerOrders") $controller->sellerOrders();
+        elseif ($action === "orderInvoice") $controller->orderInvoice();
         else $controller->orderStatus();
         break;
 

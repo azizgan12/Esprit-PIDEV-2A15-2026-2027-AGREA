@@ -54,6 +54,15 @@
 
             </form>
 
+            <div class="passkey-box">
+                <button type="button" class="passkey-btn" id="passkey-login-btn">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11c0-2.2 1.8-4 4-4s4 1.8 4 4"/><path d="M12 11a8 8 0 0 0-3 6.2"/><path d="M16 11v2a6 6 0 0 1-1.2 3.6"/><path d="M8 12a8 8 0 0 1 14.5-4.5"/></svg>
+                    Sign in with Face ID / fingerprint
+                </button>
+                <p class="passkey-note">Uses the passkey saved on this device — Face ID on iPhone, Windows Hello on a PC.</p>
+                <p class="error passkey-error" id="passkey-login-error" role="alert" hidden></p>
+            </div>
+
             <p>
                 Don't have an account?
                 <a href="index.php?action=register">Register</a>
@@ -66,5 +75,6 @@
 
 <script src="assets/js/validate.js?v=<?= filemtime(__DIR__ . "/../../assets/js/validate.js") ?>" defer></script>
 <script src="assets/js/app.js?v=<?= filemtime(__DIR__ . "/../../assets/js/app.js") ?>" defer></script>
+<script src="assets/js/passkeys.js?v=<?= filemtime(__DIR__ . "/../../assets/js/passkeys.js") ?>" defer></script>
 </body>
 </html>

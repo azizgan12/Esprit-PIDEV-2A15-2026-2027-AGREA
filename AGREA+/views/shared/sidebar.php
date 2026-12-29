@@ -21,6 +21,20 @@ $agreaIsActive = static function (array $actions) use ($agreaAction): string {
         <span class="brand-text">AGREA<small>Grow greener</small></span>
     </a>
 
+    <button class="agr-bell" id="agr-bell" type="button" aria-label="Notifications" aria-controls="agr-bell-panel" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        <span class="agr-bell-count" id="agr-bell-count" hidden>0</span>
+    </button>
+    <div class="agr-bell-panel" id="agr-bell-panel" hidden>
+        <div class="agr-bell-head">
+            <strong>Notifications</strong>
+            <button type="button" id="agr-bell-readall">Mark all read</button>
+        </div>
+        <ul class="agr-bell-list" id="agr-bell-list"></ul>
+        <p class="agr-bell-empty" id="agr-bell-empty">Nothing new for now.</p>
+    </div>
+    <script>window.AGREA_CSRF = <?= json_encode(csrf_token()) ?>;</script>
+
     <details class="account-menu">
         <summary aria-label="Open account menu">
             <span class="avatar account-avatar"><?= htmlspecialchars($agreaInitial, ENT_QUOTES, "UTF-8") ?></span>
@@ -58,6 +72,10 @@ $agreaIsActive = static function (array $actions) use ($agreaAction): string {
         <a class="<?= trim($agreaIsActive(["plantDoctor", "plantScan", "plantScanSave"])) ?>" href="index.php?action=plantDoctor">
             <span class="nav-emoji" aria-hidden="true">🌿</span>
             <span>Plant Doctor</span>
+        </a>
+        <a class="<?= trim($agreaIsActive(["chatbot"])) ?>" href="index.php?action=chatbot">
+            <span class="nav-emoji" aria-hidden="true">🤖</span>
+            <span>Assistant</span>
         </a>
         <a class="<?= trim($agreaIsActive(["equipment", "equipmentSave", "equipmentItem"])) ?>" href="index.php?action=equipment">
             <span class="nav-emoji" aria-hidden="true">🛠️</span>

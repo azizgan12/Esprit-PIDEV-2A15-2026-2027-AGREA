@@ -162,6 +162,14 @@ class CommerceController
                         (int)$_SESSION["user_id"], $name, $category, $description,
                         $priceValue, $unit, $stock, $active,
                     ]);
+                    $newProductId = (int)$this->pdo->lastInsertId();
+                }
+                require_once __DIR__ . "/../config/notify.php";
+                if ((int)$stock > 0 && (!$product || (int)$product["stock"] < 1)) {
+                    $notifyId = $product ? (int)$id : (int)($newProductId ?? 0);
+                    if ($notifyId > 0) {
+                        agrea_notify_watchers($this->pdo, "product", $notifyId, "Back in the shop", $name . " is back in stock.", "index.php?action=shop");
+                    }
                 }
                 header("Location: index.php?action=shop");
                 exit;
@@ -452,6 +460,32 @@ class CommerceController
         require __DIR__ . "/../views/commerce/customer_orders.php";
     }
 
+    /** Printable invoice (Export PDF via the browser print dialog). */
+    public function orderInvoice(): void
+    {
+        $this->requireLogin();
+        $orderId = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
+        $userId = (int)$_SESSION["user_id"];
+        $isAdmin = ($_SESSION["role"] ?? "") === "admin";
+        $stmt = $this->pdo->prepare("
+            SELECT o.*, c.name AS customer_name, c.mail AS customer_mail, c.phone_number AS customer_phone,
+                   s.name AS seller_name, s.mail AS seller_mail
+            FROM commerce_orders o
+            JOIN users c ON c.user_id = o.customer_id
+            JOIN users s ON s.user_id = o.seller_id
+            WHERE o.order_id = ? AND (? = 1 OR o.customer_id = ? OR o.seller_id = ?)
+        ");
+        $stmt->execute([(int)$orderId, $isAdmin ? 1 : 0, $userId, $userId]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$order) {
+            http_response_code(404);
+            echo "Order not found.";
+            return;
+        }
+        $orderItems = $this->loadItems([$order]);
+        require __DIR__ . "/../views/commerce/invoice.php";
+    }
+
     public function sellerOrders(): void
     {
         $this->requireSeller();
@@ -598,6 +632,8 @@ class CommerceController
                 );
             }
             $this->pdo->commit();
+            require_once __DIR__ . "/../config/notify.php";
+            agrea_notify($this->pdo, (int)$order["customer_id"], "order", "Order #" . (int)$id . " is " . $next, "The seller updated your order status.", "index.php?action=myOrders");
             header("Location: index.php?action=sellerOrders");
             exit;
         } catch (PDOException $e) {

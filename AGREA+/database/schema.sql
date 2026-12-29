@@ -384,3 +384,44 @@ CREATE TABLE IF NOT EXISTS `admin_audit_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- ---------------------------------------------------------------------------
+-- Notifications, watchers and passkeys
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notifications (
+    notification_id INT NOT NULL AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    kind VARCHAR(40) NOT NULL DEFAULT 'info',
+    title VARCHAR(160) NOT NULL,
+    body VARCHAR(500) NOT NULL DEFAULT '',
+    link VARCHAR(255) NOT NULL DEFAULT '',
+    read_at DATETIME NULL DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (notification_id),
+    KEY idx_notifications_user (user_id, read_at, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS watchers (
+    watch_id INT NOT NULL AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    item_type VARCHAR(20) NOT NULL,
+    item_id INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (watch_id),
+    UNIQUE KEY uniq_watcher (user_id, item_type, item_id),
+    KEY idx_watchers_item (item_type, item_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS passkeys (
+    passkey_id INT NOT NULL AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    credential_id VARCHAR(500) NOT NULL,
+    public_key TEXT NOT NULL,
+    sign_count INT UNSIGNED NOT NULL DEFAULT 0,
+    name VARCHAR(120) NOT NULL DEFAULT 'Passkey',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME NULL DEFAULT NULL,
+    PRIMARY KEY (passkey_id),
+    UNIQUE KEY uniq_passkey_credential (credential_id(191)),
+    KEY idx_passkeys_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

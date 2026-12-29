@@ -973,7 +973,7 @@ public function login()
         $captchaPassed = $this->humanVerified("login", $captchaError);
 
         if ($mail === "" || $password === "") {
-            $error = "Please enter your email and password.";
+            $error = "Please enter your email (or phone number) and password.";
 
         } elseif (!$captchaPassed) {
             $error = $captchaError;
@@ -983,11 +983,28 @@ public function login()
 
         } else {
 
-            $stmt = $this->pdo->prepare(
-                "SELECT * FROM users WHERE mail = ?"
-            );
+            $phoneCandidates = [];
+            $digits = preg_replace("/\\D+/", "", $mail);
+            if (strlen($digits) >= 8) {
+                $phoneCandidates[] = $digits;
+                $phoneCandidates[] = "+" . $digits;
+                if (strlen($digits) === 8) {
+                    $phoneCandidates[] = "+216" . $digits;
+                }
+                if (strpos($digits, "216") === 0 && strlen($digits) === 11) {
+                    $phoneCandidates[] = substr($digits, 3);
+                }
+            }
+            $userSql = "SELECT * FROM users WHERE mail = ?";
+            $userParams = [$mail];
+            foreach (array_unique($phoneCandidates) as $candidate) {
+                $userSql .= " OR phone_number = ?";
+                $userParams[] = $candidate;
+            }
+            $userSql .= " LIMIT 1";
 
-            $stmt->execute([$mail]);
+            $stmt = $this->pdo->prepare($userSql);
+            $stmt->execute($userParams);
             $user = $stmt->fetch();
 
             if ($user && password_verify($password, $user["password"])) {
@@ -1023,7 +1040,7 @@ public function login()
                 }
                 $error = $attempts >= 5
                     ? "Too many unsuccessful attempts. Please wait 15 minutes before trying again."
-                    : "Incorrect email or password.";
+                    : "Incorrect email, phone number or password.";
             }
         }
     }
@@ -1080,6 +1097,233 @@ public function verifyApp()
 
     require __DIR__ . "/../views/frontoffice/verify_app.php";
 }
+
+// ---------------------------------------------------------------- passkeys
+
+private function passkeySetup(): void
+{
+    require_once __DIR__ . "/../config/webauthn.php";
+    agrea_passkeys_ensure($this->pdo);
+}
+
+private function passkeyJson(array $payload, int $status = 200): void
+{
+    http_response_code($status);
+    header("Content-Type: application/json; charset=utf-8");
+    echo json_encode($payload);
+    exit;
+}
+
+private function passkeyPayload(): array
+{
+    $raw = (string)($_POST["payload"] ?? "");
+    $data = json_decode($raw, true);
+    return is_array($data) ? $data : [];
+}
+
+/** Registration options: a fresh challenge + the user's existing credentials. */
+public function passkeyRegisterOptions(): void
+{
+    if (!isset($_SESSION["user_id"])) {
+        $this->passkeyJson(["error" => "Please sign in first."], 401);
+    }
+    $this->passkeySetup();
+    $challenge = random_bytes(32);
+    $_SESSION["passkey_challenge"] = agrea_b64url_encode($challenge);
+
+    $stmt = $this->pdo->prepare("SELECT mail, name FROM users WHERE user_id = ?");
+    $stmt->execute([(int)$_SESSION["user_id"]]);
+    $user = $stmt->fetch(PDO::FETCH_ASSOC) ?: [
+        "mail" => $_SESSION["mail"] ?? "user",
+        "name" => $_SESSION["name"] ?? "AGREA user",
+    ];
+
+    $stmt = $this->pdo->prepare("SELECT credential_id FROM passkeys WHERE user_id = ?");
+    $stmt->execute([(int)$_SESSION["user_id"]]);
+    $ids = array_map(static function ($row) {
+        return ["type" => "public-key", "id" => (string)$row["credential_id"]];
+    }, $stmt->fetchAll(PDO::FETCH_ASSOC));
+
+    $rp = agrea_webauthn_rp();
+    $this->passkeyJson([
+        "challenge" => agrea_b64url_encode($challenge),
+        "rp" => ["name" => "AGREA", "id" => $rp["id"]],
+        "user" => [
+            "id" => agrea_b64url_encode((string)$_SESSION["user_id"]),
+            "name" => (string)$user["mail"],
+            "displayName" => (string)$user["name"],
+        ],
+        "pubKeyCredParams" => [
+            ["type" => "public-key", "alg" => -7],
+            ["type" => "public-key", "alg" => -257],
+        ],
+        "authenticatorSelection" => [
+            "authenticatorAttachment" => "platform",
+            "residentKey" => "preferred",
+            "userVerification" => "preferred",
+        ],
+        "timeout" => 60000,
+        "attestation" => "none",
+        "excludeCredentials" => $ids,
+    ]);
+}
+
+/** Store the new credential after the browser created it. */
+public function passkeyRegister(): void
+{
+    if (!isset($_SESSION["user_id"])) {
+        $this->passkeyJson(["error" => "Please sign in first."], 401);
+    }
+    $this->passkeySetup();
+    $payload = $this->passkeyPayload();
+    $expected = (string)($_SESSION["passkey_challenge"] ?? "");
+    unset($_SESSION["passkey_challenge"]);
+
+    try {
+        if ($expected === "" || !$payload) {
+            throw new RuntimeException("The request expired. Close the dialog and try again.");
+        }
+        $rp = agrea_webauthn_rp();
+        $clientDataJSON = agrea_b64url_decode((string)($payload["clientDataJSON"] ?? ""));
+        $attestationObject = agrea_b64url_decode((string)($payload["attestationObject"] ?? ""));
+        $clientData = json_decode($clientDataJSON, true);
+        if (!is_array($clientData) || ($clientData["type"] ?? "") !== "webauthn.create") {
+            throw new RuntimeException("Unexpected ceremony type.");
+        }
+        if (!hash_equals($expected, (string)($clientData["challenge"] ?? ""))) {
+            throw new RuntimeException("Challenge mismatch.");
+        }
+        if ((string)($clientData["origin"] ?? "") !== $rp["origin"]) {
+            throw new RuntimeException("Origin mismatch.");
+        }
+        $attestation = agrea_webauthn_parse_attestation($attestationObject);
+        $authData = agrea_webauthn_parse_authdata($attestation["authData"]);
+        if (!hash_equals(hash("sha256", $rp["id"], true), $authData["rpIdHash"])) {
+            throw new RuntimeException("Relying party mismatch.");
+        }
+        if (($authData["flags"] & 0x01) === 0) {
+            throw new RuntimeException("User presence is required.");
+        }
+        if (empty($authData["credentialId"]) || empty($authData["coseKey"])) {
+            throw new RuntimeException("No credential in the answer.");
+        }
+        $pem = agrea_webauthn_cose_to_pem($authData["coseKey"]);
+        $credentialId = agrea_b64url_encode($authData["credentialId"]);
+
+        $name = mb_substr(trim((string)($payload["name"] ?? "")), 0, 120);
+        if ($name === "") {
+            $name = "Passkey " . date("d M Y");
+        }
+
+        $stmt = $this->pdo->prepare("INSERT INTO passkeys (user_id, credential_id, public_key, sign_count, name) VALUES (?, ?, ?, 0, ?)");
+        $stmt->execute([(int)$_SESSION["user_id"], $credentialId, $pem, $name]);
+
+        $this->passkeyJson(["ok" => true, "name" => $name]);
+    } catch (Throwable $error) {
+        error_log("AGREA passkey register: " . $error->getMessage());
+        $this->passkeyJson(["error" => "Could not save the passkey: " . $error->getMessage()], 400);
+    }
+}
+
+/** Login options: a fresh challenge (discoverable credentials). */
+public function passkeyLoginOptions(): void
+{
+    $this->passkeySetup();
+    $challenge = random_bytes(32);
+    $_SESSION["passkey_login_challenge"] = agrea_b64url_encode($challenge);
+    $this->passkeyJson([
+        "challenge" => agrea_b64url_encode($challenge),
+        "rpId" => agrea_webauthn_rp()["id"],
+        "allowCredentials" => [],
+        "timeout" => 60000,
+        "userVerification" => "preferred",
+    ]);
+}
+
+/** Verify the assertion and open the session. */
+public function passkeyLogin(): void
+{
+    $this->passkeySetup();
+    $payload = $this->passkeyPayload();
+    $expected = (string)($_SESSION["passkey_login_challenge"] ?? "");
+    unset($_SESSION["passkey_login_challenge"]);
+
+    try {
+        if ($expected === "" || !$payload) {
+            throw new RuntimeException("The request expired. Try again.");
+        }
+        $rp = agrea_webauthn_rp();
+        $credentialId = (string)($payload["id"] ?? "");
+        $stmt = $this->pdo->prepare("SELECT * FROM passkeys WHERE credential_id = ?");
+        $stmt->execute([$credentialId]);
+        $passkey = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$passkey) {
+            throw new RuntimeException("This device is not registered for any account.");
+        }
+
+        $clientDataJSON = agrea_b64url_decode((string)($payload["clientDataJSON"] ?? ""));
+        $authenticatorData = agrea_b64url_decode((string)($payload["authenticatorData"] ?? ""));
+        $signature = agrea_b64url_decode((string)($payload["signature"] ?? ""));
+        $clientData = json_decode($clientDataJSON, true);
+        if (!is_array($clientData) || ($clientData["type"] ?? "") !== "webauthn.get") {
+            throw new RuntimeException("Unexpected ceremony type.");
+        }
+        if (!hash_equals($expected, (string)($clientData["challenge"] ?? ""))) {
+            throw new RuntimeException("Challenge mismatch.");
+        }
+        if ((string)($clientData["origin"] ?? "") !== $rp["origin"]) {
+            throw new RuntimeException("Origin mismatch.");
+        }
+        $authData = agrea_webauthn_parse_authdata($authenticatorData);
+        if (!hash_equals(hash("sha256", $rp["id"], true), $authData["rpIdHash"])) {
+            throw new RuntimeException("Relying party mismatch.");
+        }
+        if (($authData["flags"] & 0x01) === 0) {
+            throw new RuntimeException("User presence is required.");
+        }
+
+        $signed = $authenticatorData . hash("sha256", $clientDataJSON, true);
+        $verified = openssl_verify($signed, $signature, (string)$passkey["public_key"], OPENSSL_ALGO_SHA256);
+        if ($verified !== 1) {
+            throw new RuntimeException("The signature does not match this passkey.");
+        }
+
+        $counter = (int)$authData["signCount"];
+        if ($counter > 0 && (int)$passkey["sign_count"] > 0 && $counter <= (int)$passkey["sign_count"]) {
+            throw new RuntimeException("This passkey was already used in a newer request. Try again.");
+        }
+        $this->pdo->prepare("UPDATE passkeys SET sign_count = ?, last_used_at = NOW() WHERE passkey_id = ?")
+            ->execute([$counter, (int)$passkey["passkey_id"]]);
+
+        $user = (new LoginSecurity($this->pdo))->findUser((int)$passkey["user_id"]);
+        if (!$user) {
+            throw new RuntimeException("The account no longer exists.");
+        }
+        $this->beginLogin($user);
+        $this->passkeyJson(["ok" => true, "redirect" => "index.php?action=home"]);
+    } catch (Throwable $error) {
+        error_log("AGREA passkey login: " . $error->getMessage());
+        $this->passkeyJson(["error" => "Could not sign in with this passkey: " . $error->getMessage()], 400);
+    }
+}
+
+/** Remove a passkey from the profile page. */
+public function passkeyDelete(): void
+{
+    if (!isset($_SESSION["user_id"])) {
+        header("Location: index.php?action=login");
+        exit;
+    }
+    $this->passkeySetup();
+    $id = filter_var($_POST["passkey_id"] ?? 0, FILTER_VALIDATE_INT);
+    if ($id) {
+        $this->pdo->prepare("DELETE FROM passkeys WHERE passkey_id = ? AND user_id = ?")
+            ->execute([(int)$id, (int)$_SESSION["user_id"]]);
+    }
+    header("Location: index.php?action=profile");
+    exit;
+}
+
 
 public function home()
 {
@@ -1154,6 +1398,12 @@ public function profile()
         $_SESSION["totp_setup_secret"] ??= Totp::newSecret();
         $appSecret = $_SESSION["totp_setup_secret"];
     }
+
+    require_once __DIR__ . "/../config/webauthn.php";
+    agrea_passkeys_ensure($this->pdo);
+    $stmt = $this->pdo->prepare("SELECT passkey_id, name, created_at, last_used_at FROM passkeys WHERE user_id = ? ORDER BY passkey_id DESC");
+    $stmt->execute([(int)$_SESSION["user_id"]]);
+    $passkeys = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     require __DIR__ . "/../views/frontoffice/profile.php";
 }

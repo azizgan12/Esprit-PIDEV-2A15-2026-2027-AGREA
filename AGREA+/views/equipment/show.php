@@ -16,6 +16,7 @@ $available = (int)$item["available"] === 1;
 <body class="agr-botanical">
 <?php require __DIR__ . "/../shared/sidebar.php"; ?>
 <main class="admin-container">
+    <?php if (!empty($notifyFlash)): ?><p class="agr-notify-flash" role="status"><?= htmlspecialchars($notifyFlash, ENT_QUOTES, "UTF-8") ?></p><?php endif; ?>
     <p><a href="index.php?action=equipment">← Equipment catalogue</a></p>
 
     <div class="eq-detail">
@@ -75,6 +76,15 @@ $available = (int)$item["available"] === 1;
                           onsubmit="return confirm('Remove this equipment from the catalogue?')" novalidate>
                         <?= csrf_field() ?>
                         <button class="text-danger" type="submit">Delete</button>
+                    </form>
+                <?php endif; ?>
+                <?php if (!$isOwner): ?>
+                    <form class="agr-watch-form" method="post" action="index.php?action=watchItem">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="type" value="equipment">
+                        <input type="hidden" name="item_id" value="<?= (int)$item["equipment_id"] ?>">
+                        <input type="hidden" name="back" value="index.php?action=equipmentItem&amp;id=<?= (int)$item["equipment_id"] ?>">
+                        <button class="agr-watch-btn<?= !empty($watching) ? " is-on" : "" ?>" type="submit"><?= !empty($watching) ? "You will be notified" : "Notify me when available" ?></button>
                     </form>
                 <?php endif; ?>
                 <a href="mailto:<?= htmlspecialchars($item["owner_mail"], ENT_QUOTES, "UTF-8") ?>">Contact the owner</a>

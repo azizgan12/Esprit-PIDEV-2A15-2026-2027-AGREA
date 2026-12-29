@@ -3,6 +3,11 @@ $categories = EquipmentController::CATEGORIES;
 $conditions = EquipmentController::CONDITIONS;
 $activeCategory = (string)($_GET["category"] ?? "");
 $search = (string)($_GET["q"] ?? "");
+$activeCondition = (string)($_GET["condition"] ?? "");
+$availableOnly = isset($_GET["available"]) && $_GET["available"] !== "";
+$minPrice = (string)($_GET["min"] ?? "");
+$maxPrice = (string)($_GET["max"] ?? "");
+$sort = (string)($_GET["sort"] ?? "newest");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -32,72 +37,58 @@ $search = (string)($_GET["q"] ?? "");
     </div>
 
     <section class="eq-toolbar" aria-label="Filter the catalogue">
-        <div class="eq-filters">
-            <a class="eq-filter<?= $activeCategory === "" ? " active" : "" ?>" href="index.php?action=equipment">All</a>
-            <?php foreach ($categories as $key => $label): ?>
-                <a class="eq-filter<?= $activeCategory === $key ? " active" : "" ?>"
-                   href="index.php?action=equipment&amp;category=<?= urlencode($key) ?>"><?= htmlspecialchars($label, ENT_QUOTES, "UTF-8") ?></a>
-            <?php endforeach; ?>
-        </div>
-        <form class="eq-search" method="get" action="index.php" novalidate>
+        <form class="eq-filter-form" id="eq-filter-form" method="get" action="index.php" novalidate>
             <input type="hidden" name="action" value="equipment">
-            <?php if ($activeCategory !== ""): ?>
-                <input type="hidden" name="category" value="<?= htmlspecialchars($activeCategory, ENT_QUOTES, "UTF-8") ?>">
-            <?php endif; ?>
-            <input type="search" name="q" value="<?= htmlspecialchars($search, ENT_QUOTES, "UTF-8") ?>" placeholder="Search name, brand…">
-            <button type="submit">Search</button>
+            <input type="hidden" name="category" value="<?= htmlspecialchars($activeCategory, ENT_QUOTES, "UTF-8") ?>">
+
+            <div class="eq-filter-row">
+                <input class="eq-search-input" type="search" name="q" value="<?= htmlspecialchars($search, ENT_QUOTES, "UTF-8") ?>" placeholder="Search name, brand, location…" autocomplete="off">
+                <select class="eq-select" name="sort" aria-label="Sort">
+                    <option value="newest"<?= $sort === "newest" ? " selected" : "" ?>>Newest</option>
+                    <option value="price_asc"<?= $sort === "price_asc" ? " selected" : "" ?>>Price: low to high</option>
+                    <option value="price_desc"<?= $sort === "price_desc" ? " selected" : "" ?>>Price: high to low</option>
+                    <option value="name"<?= $sort === "name" ? " selected" : "" ?>>Name A-Z</option>
+                </select>
+                <button type="submit" class="eq-apply">Apply</button>
+            </div>
+
+            <div class="eq-filters" role="group" aria-label="Category">
+                <button type="button" class="eq-filter<?= $activeCategory === "" ? " active" : "" ?>" data-category="">All</button>
+                <?php foreach ($categories as $key => $label): ?>
+                    <button type="button" class="eq-filter<?= $activeCategory === $key ? " active" : "" ?>" data-category="<?= htmlspecialchars($key, ENT_QUOTES, "UTF-8") ?>"><?= htmlspecialchars($label, ENT_QUOTES, "UTF-8") ?></button>
+                <?php endforeach; ?>
+            </div>
+
+            <div class="eq-filter-row eq-filter-more">
+                <label class="eq-field">
+                    <span>Condition</span>
+                    <select name="condition">
+                        <option value="">Any</option>
+                        <?php foreach ($conditions as $key => $label): ?>
+                            <option value="<?= htmlspecialchars($key, ENT_QUOTES, "UTF-8") ?>"<?= $activeCondition === $key ? " selected" : "" ?>><?= htmlspecialchars($label, ENT_QUOTES, "UTF-8") ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <label class="eq-field">
+                    <span>Min price (DT)</span>
+                    <input type="number" name="min" min="0" step="0.01" value="<?= htmlspecialchars($minPrice, ENT_QUOTES, "UTF-8") ?>" placeholder="0">
+                </label>
+                <label class="eq-field">
+                    <span>Max price (DT)</span>
+                    <input type="number" name="max" min="0" step="0.01" value="<?= htmlspecialchars($maxPrice, ENT_QUOTES, "UTF-8") ?>" placeholder="1500">
+                </label>
+                <label class="eq-check">
+                    <input type="checkbox" name="available" value="1"<?= $availableOnly ? " checked" : "" ?>>
+                    <span>Available only</span>
+                </label>
+                <a class="eq-reset" href="index.php?action=equipment">Reset</a>
+            </div>
         </form>
     </section>
 
-    <p class="eq-count">
-        <?= $pager->total ?> item<?= $pager->total === 1 ? "" : "s" ?>
-        <?= $mine > 0 ? "· " . (int)$mine . " published by you" : "" ?>
-    </p>
-
-    <?php if (!$items): ?>
-        <div class="empty-state">
-            <h3>Nothing in the catalogue yet</h3>
-            <p>Add your first machine or tool so other members can see what is available on your farm.</p>
-            <a class="primary-action" href="index.php?action=equipmentSave">Add equipment</a>
-        </div>
-    <?php else: ?>
-        <section class="eq-grid" aria-label="Equipment">
-            <?php foreach ($items as $item): ?>
-                <?php $isOwner = (int)$item["user_id"] === (int)$_SESSION["user_id"]; ?>
-                <article class="eq-card<?= $isOwner ? " eq-card-mine" : "" ?>">
-                    <a class="eq-card-media" href="index.php?action=equipmentItem&amp;id=<?= (int)$item["equipment_id"] ?>">
-                        <?php if (!empty($item["image_path"])): ?>
-                            <img src="<?= htmlspecialchars($item["image_path"], ENT_QUOTES, "UTF-8") ?>" alt="" loading="lazy">
-                        <?php else: ?>
-                            <span class="eq-card-placeholder" aria-hidden="true">🚜</span>
-                        <?php endif; ?>
-                        <?php if (!(int)$item["available"]): ?>
-                            <span class="eq-badge eq-badge-off">Unavailable</span>
-                        <?php endif; ?>
-                        <?php if ($isOwner): ?>
-                            <span class="eq-badge eq-badge-own">Yours</span>
-                        <?php endif; ?>
-                    </a>
-                    <div class="eq-card-body">
-                        <span class="eq-card-category"><?= htmlspecialchars(EquipmentController::categoryLabel($item["category"]), ENT_QUOTES, "UTF-8") ?></span>
-                        <h3><a href="index.php?action=equipmentItem&amp;id=<?= (int)$item["equipment_id"] ?>"><?= htmlspecialchars($item["name"], ENT_QUOTES, "UTF-8") ?></a></h3>
-                        <p class="eq-card-brand"><?= htmlspecialchars($item["brand"] !== "" ? $item["brand"] : "No brand given", ENT_QUOTES, "UTF-8") ?></p>
-                        <div class="eq-card-meta">
-                            <span class="eq-chip eq-chip-<?= htmlspecialchars($item["condition_status"], ENT_QUOTES, "UTF-8") ?>">
-                                <?= htmlspecialchars(EquipmentController::conditionLabel($item["condition_status"]), ENT_QUOTES, "UTF-8") ?>
-                            </span>
-                            <span class="eq-qty">× <?= (int)$item["quantity"] ?></span>
-                            <?php if ($item["price"] !== null): ?>
-                                <span class="eq-price"><?= htmlspecialchars(number_format((float)$item["price"], 2), ENT_QUOTES, "UTF-8") ?> DT</span>
-                            <?php endif; ?>
-                        </div>
-                        <p class="eq-owner">by <?= htmlspecialchars($item["owner_name"], ENT_QUOTES, "UTF-8") ?></p>
-                    </div>
-                </article>
-            <?php endforeach; ?>
-        </section>
-        <?= $pager->links() ?>
-    <?php endif; ?>
+    <div id="eq-results" aria-live="polite">
+        <?php require __DIR__ . "/_results.php"; ?>
+    </div>
 </main>
 <script src="assets/js/validate.js?v=<?= filemtime(__DIR__ . "/../../assets/js/validate.js") ?>" defer></script>
 <script src="assets/js/app.js?v=<?= filemtime(__DIR__ . "/../../assets/js/app.js") ?>" defer></script>

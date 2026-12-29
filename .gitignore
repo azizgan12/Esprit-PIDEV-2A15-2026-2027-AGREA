@@ -1,2 +1,4 @@
 AGREA+/config/ai.local.php
 config/ai.local.php
+AGREA+/config/*.local.php
+AGREA+/storage/

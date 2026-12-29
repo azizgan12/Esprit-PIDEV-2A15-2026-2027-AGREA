@@ -157,11 +157,41 @@
                 </form>
             </section>
         </div>
+
+
+            <section class="profile-security-card" aria-labelledby="passkeys-heading">
+                <h3 id="passkeys-heading">Face ID &amp; passkeys</h3>
+                <p>Sign in without a password using the passkey of this device — Face ID on iPhone, Windows Hello or a fingerprint reader on a PC.</p>
+                <p class="error passkey-error" id="passkey-register-error" role="alert" hidden></p>
+                <button type="button" class="primary-action" id="passkey-add-btn">Add a passkey on this device</button>
+                <?php if (!empty($passkeys)): ?>
+                    <ul class="passkey-list">
+                        <?php foreach ($passkeys as $passkey): ?>
+                            <li>
+                                <span>
+                                    <strong><?= htmlspecialchars($passkey["name"], ENT_QUOTES, "UTF-8") ?></strong>
+                                    <small>added <?= htmlspecialchars(date("d M Y", strtotime($passkey["created_at"])), ENT_QUOTES, "UTF-8") ?><?= !empty($passkey["last_used_at"]) ? " · last used " . htmlspecialchars(date("d M Y", strtotime($passkey["last_used_at"])), ENT_QUOTES, "UTF-8") : "" ?></small>
+                                </span>
+                                <form method="post" action="index.php?action=passkeyDelete" onsubmit="return confirm('Remove this passkey?')">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="passkey_id" value="<?= (int)$passkey["passkey_id"] ?>">
+                                    <button type="submit" class="text-danger">Remove</button>
+                                </form>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="form-hint">No passkey on this account yet.</p>
+                <?php endif; ?>
+                <p class="form-hint">Passkeys work on localhost or HTTPS. On a phone, open the site over HTTPS to use Face ID.</p>
+            </section>
+
     </section>
 
 </div>
 
 <script src="assets/js/validate.js?v=<?= filemtime(__DIR__ . "/../../assets/js/validate.js") ?>" defer></script>
 <script src="assets/js/app.js?v=<?= filemtime(__DIR__ . "/../../assets/js/app.js") ?>" defer></script>
+<script src="assets/js/passkeys.js?v=<?= filemtime(__DIR__ . "/../../assets/js/passkeys.js") ?>" defer></script>
 </body>
 </html>

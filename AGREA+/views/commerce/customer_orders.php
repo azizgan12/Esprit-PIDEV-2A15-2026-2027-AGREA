@@ -42,6 +42,7 @@ $directions = function (array $order): string {
             <p>Payment: <?= $e(strtoupper($order["payment_method"])) ?> (<?= $e($order["payment_status"]) ?>) · Total <?= $e(number_format((float)$order["total"], 2)) ?> DT</p>
             <p>Delivery: <?= nl2br($e($order["delivery_address"])) ?></p>
             <p><a href="<?= $e($directions($order)) ?>" target="_blank" rel="noopener noreferrer">Open delivery directions in Google Maps</a></p>
+            <p><a href="index.php?action=orderInvoice&amp;id=<?= (int)$order["order_id"] ?>" target="_blank" rel="noopener">Invoice PDF</a></p>
             <ul>
                 <?php foreach ($orderItems[$order["order_id"]] ?? [] as $item): ?>
                     <li><?= $e($item["product_name"]) ?> — <?= (int)$item["quantity"] ?> <?= $e($item["unit"]) ?> × <?= $e(number_format((float)$item["unit_price"], 2)) ?> DT = <?= $e(number_format((float)$item["line_total"], 2)) ?> DT</li>

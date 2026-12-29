@@ -35,6 +35,31 @@
         <?php endforeach; ?>
     </nav>
 
+    <div class="com-layout">
+        <aside class="com-side com-side-left" aria-label="Communities">
+            <div class="com-side-card">
+                <h3>Communities</h3>
+                <a class="com-community<?= $category === "" ? " is-active" : "" ?>" href="index.php?action=community&amp;sort=<?= urlencode($sort) ?>">
+                    <span class="com-community-icon" aria-hidden="true">🌍</span>
+                    <span class="com-community-name">All posts</span>
+                    <span class="com-community-count"><?= (int)$total ?></span>
+                </a>
+                <?php foreach ($categories as $key => $label): ?>
+                    <a class="com-community<?= $category === $key ? " is-active" : "" ?>" href="index.php?action=community&amp;category=<?= urlencode($key) ?>&amp;sort=<?= urlencode($sort) ?>">
+                        <span class="com-community-icon" aria-hidden="true"><?= $storyIcons[$key] ?? "🌱" ?></span>
+                        <span class="com-community-name"><?= cm_e($label) ?></span>
+                        <span class="com-community-count"><?= (int)($categoryCounts[$key] ?? 0) ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+            <div class="com-side-card com-side-tip">
+                <strong>House rules</strong>
+                <span>Be useful, stay kind, no spam. Posts are visible to every AGREA member.</span>
+            </div>
+        </aside>
+
+        <div class="com-main">
+
     <form class="post-composer" enctype="multipart/form-data" method="post" action="index.php?action=createPost" novalidate>
         <?= csrf_field() ?>
         <?= cm_avatar(["name" => $_SESSION["name"] ?? "?"], "avatar") ?>
@@ -53,6 +78,14 @@
         </div>
     </form>
 
+    <nav class="com-sort" aria-label="Sort posts">
+        <?php
+        $sortBase = "index.php?action=community" . ($category !== "" ? "&amp;category=" . urlencode($category) : "");
+        foreach (["new" => "New", "top" => "Top", "discussed" => "Discussed"] as $sortKey => $sortLabel):
+        ?>
+            <a class="<?= $sort === $sortKey ? "is-active" : "" ?>" href="<?= $sortBase ?>&amp;sort=<?= $sortKey ?>"><?= $sortLabel ?></a>
+        <?php endforeach; ?>
+    </nav>
 
     <?php if (!$posts): ?>
         <div class="empty-state">
@@ -175,6 +208,29 @@
         </nav>
     <?php endif; ?>
 
+    </div>
+
+        <aside class="com-side com-side-right" aria-label="Community highlights">
+            <div class="com-side-card">
+                <h3>Top members</h3>
+                <?php if (!$topMembers): ?>
+                    <p class="form-hint">The first posts will show up here.</p>
+                <?php else: ?>
+                    <?php foreach ($topMembers as $member): ?>
+                        <div class="com-member">
+                            <?= cm_avatar($member, "avatar") ?>
+                            <span class="com-member-name"><?= cm_e($member["name"]) ?></span>
+                            <span class="com-member-meta"><?= (int)$member["posts"] ?> post<?= (int)$member["posts"] === 1 ? "" : "s" ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+            <div class="com-side-card com-side-tip">
+                <strong>Like Reddit, but for your farm</strong>
+                <span>Sort by Top to see what helped the most, or Discussed to find active conversations.</span>
+            </div>
+        </aside>
+    </div>
     <?php endif; ?>
 </main>
 <script src="assets/js/validate.js?v=<?= filemtime(__DIR__ . "/../../assets/js/validate.js") ?>" defer></script>

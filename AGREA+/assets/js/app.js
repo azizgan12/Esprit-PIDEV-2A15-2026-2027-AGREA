@@ -648,3 +648,230 @@
         }
     } catch (e) {}
 })();
+
+
+/* ==========================================================================
+   AGREA — Equipment: live search + filters without reloading the page
+   ========================================================================== */
+(function () {
+    "use strict";
+
+    var form = document.getElementById("eq-filter-form");
+    var results = document.getElementById("eq-results");
+    if (!form || !results) {
+        return;
+    }
+
+    var timer = null;
+
+    function buildParams() {
+        var data = new FormData(form);
+        var params = new URLSearchParams();
+        data.forEach(function (value, key) {
+            if (value !== "" && value !== null) {
+                params.append(key, value);
+            }
+        });
+        return params;
+    }
+
+    function refresh() {
+        var params = buildParams();
+        results.classList.add("is-loading");
+        fetch("index.php?" + params.toString() + "&partial=1", { headers: { "X-Requested-With": "fetch" } })
+            .then(function (response) { return response.text(); })
+            .then(function (html) {
+                results.innerHTML = html;
+                results.classList.remove("is-loading");
+                try {
+                    history.replaceState(null, "", "index.php?" + params.toString());
+                } catch (e) {}
+            })
+            .catch(function () {
+                results.classList.remove("is-loading");
+                form.submit();
+            });
+    }
+
+    form.addEventListener("input", function (event) {
+        if (event.target && event.target.type === "submit") {
+            return;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(refresh, 260);
+    });
+
+    form.addEventListener("change", function (event) {
+        if (event.target && event.target.type === "checkbox") {
+            clearTimeout(timer);
+            timer = setTimeout(refresh, 40);
+            return;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(refresh, 120);
+    });
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        clearTimeout(timer);
+        refresh();
+    });
+
+    Array.prototype.forEach.call(form.querySelectorAll("[data-category]"), function (button) {
+        button.addEventListener("click", function () {
+            var field = form.querySelector('input[name="category"]');
+            if (field) {
+                field.value = button.getAttribute("data-category") || "";
+            }
+            Array.prototype.forEach.call(form.querySelectorAll("[data-category]"), function (other) {
+                other.classList.toggle("active", other === button);
+            });
+            clearTimeout(timer);
+            refresh();
+        });
+    });
+})();
+
+
+/* ==========================================================================
+   AGREA — Notification bell (polls the notifications API)
+   ========================================================================== */
+(function () {
+    "use strict";
+
+    var bell = document.getElementById("agr-bell");
+    var panel = document.getElementById("agr-bell-panel");
+    var list = document.getElementById("agr-bell-list");
+    var badge = document.getElementById("agr-bell-count");
+    var empty = document.getElementById("agr-bell-empty");
+    var readAll = document.getElementById("agr-bell-readall");
+
+    if (!bell || !panel) {
+        return;
+    }
+
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, function (char) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+        });
+    }
+
+    function setBadge(unread) {
+        if (!badge) {
+            return;
+        }
+        if (unread > 0) {
+            badge.hidden = false;
+            badge.textContent = unread > 9 ? "9+" : String(unread);
+        } else {
+            badge.hidden = true;
+        }
+    }
+
+    function render(items) {
+        if (!list) {
+            return;
+        }
+        if (!items || !items.length) {
+            list.innerHTML = "";
+            if (empty) {
+                empty.hidden = false;
+            }
+            return;
+        }
+        if (empty) {
+            empty.hidden = true;
+        }
+        list.innerHTML = items.map(function (item) {
+            var link = item.link || "index.php?action=home";
+            return '<li class="' + (item.read ? "is-read" : "") + '">' +
+                '<a href="' + escapeHtml(link) + '" data-notify-id="' + item.id + '">' +
+                "<strong>" + escapeHtml(item.title) + "</strong>" +
+                (item.body ? "<span>" + escapeHtml(item.body) + "</span>" : "") +
+                "<time>" + escapeHtml(String(item.at || "").slice(0, 16)) + "</time>" +
+                "</a></li>";
+        }).join("");
+    }
+
+    function load() {
+        fetch("index.php?action=notificationsApi", {
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "fetch" }
+        }).then(function (response) {
+            return response.ok ? response.json() : null;
+        }).then(function (data) {
+            if (!data) {
+                return;
+            }
+            setBadge(data.unread || 0);
+            render(data.items || []);
+        }).catch(function () {});
+    }
+
+    function markRead(fields) {
+        var body = new FormData();
+        Object.keys(fields).forEach(function (key) {
+            body.append(key, fields[key]);
+        });
+        if (window.AGREA_CSRF) {
+            body.append("csrf_token", window.AGREA_CSRF);
+        }
+        return fetch("index.php?action=notificationsRead", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "fetch" },
+            body: body
+        }).then(function (response) {
+            return response.ok ? response.json() : null;
+        }).catch(function () { return null; });
+    }
+
+    function openPanel(open) {
+        panel.hidden = !open;
+        bell.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+            load();
+        }
+    }
+
+    bell.addEventListener("click", function (event) {
+        event.stopPropagation();
+        openPanel(panel.hidden);
+    });
+
+    document.addEventListener("click", function (event) {
+        if (!panel.hidden && !panel.contains(event.target) && event.target !== bell) {
+            openPanel(false);
+        }
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !panel.hidden) {
+            openPanel(false);
+        }
+    });
+
+    if (readAll) {
+        readAll.addEventListener("click", function () {
+            markRead({ all: "1" }).then(function () { load(); });
+        });
+    }
+
+    if (list) {
+        list.addEventListener("click", function (event) {
+            var link = event.target.closest ? event.target.closest("a[data-notify-id]") : null;
+            if (!link) {
+                return;
+            }
+            event.preventDefault();
+            var id = link.getAttribute("data-notify-id");
+            var target = link.getAttribute("href");
+            markRead({ id: id }).then(function () {
+                window.location.href = target;
+            });
+        });
+    }
+
+    load();
+    window.setInterval(load, 45000);
+})();
