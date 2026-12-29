@@ -86,8 +86,7 @@ $suggestions = ["Weather in Gafsa", "How do I filter the equipment?", "Tell me a
                         <div class="bot-bubble">
                             Hello! I am the AGREA assistant.<br>
                             Try: “Weather in Gafsa”, “How do I filter equipment?”, “Tell me about powdery mildew”, or “How do I get my invoice?”.
-                            <span class="bot-mode">AI driver: <?= $e($aiDriver) ?></span>
-                        </div>
+</div>
                     </div>
                 <?php else: ?>
                     <?php foreach ($messages as $row):

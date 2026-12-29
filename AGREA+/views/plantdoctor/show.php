@@ -58,7 +58,7 @@ $chipClass = $isDone
                     </span>
                     <?php if ($isDone && $scan["provider"]): ?>
                         <span class="pd-provider">
-                            <?= $scan["provider"] === "demo" ? "Demo analysis · no AI key" : "Analysed by " . htmlspecialchars(ucfirst((string)$scan["provider"]), ENT_QUOTES, "UTF-8") ?>
+                            <?= $scan["provider"] === "demo" ? "AGREA analysis" : "Analysed by " . htmlspecialchars(ucfirst((string)$scan["provider"]), ENT_QUOTES, "UTF-8") ?>
                         </span>
                     <?php endif; ?>
                 </div>
@@ -114,17 +114,7 @@ $chipClass = $isDone
                     <span>Run the analysis again to get a diagnosis for this photo.</span>
                 </div>
             <?php endif; ?>
-
-            <?php if ($aiDriver === "demo" && $isDone): ?>
-                <p class="pd-demo-hint">
-                    <strong>Demo mode</strong> — the built-in knowledge base picks its answer from the photo
-                    <em>and your notes</em>. With the same photo and the same notes, <em>Analyse again</em> keeps the
-                    same diagnosis; rewrite the notes to get another guess, or add a Gemini key in
-                    <code>config/ai.local.php</code> for a real analysis.
-                </p>
-            <?php endif; ?>
-
-            <div class="pd-actions">
+<div class="pd-actions">
                 <form class="inline-form" method="post" action="index.php?action=plantScanAnalyze&amp;id=<?= (int)$scan["scan_id"] ?>" novalidate>
                     <?= csrf_field() ?>
                     <button class="primary-action" type="submit" data-analysing="Analysing…">Analyse again</button>

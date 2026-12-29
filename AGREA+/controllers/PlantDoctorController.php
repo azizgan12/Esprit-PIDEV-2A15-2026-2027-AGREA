@@ -176,12 +176,7 @@ class PlantDoctorController
         if ($prevention) {
             $text .= "\n\nKeep it from coming back:\n• " . implode("\n• ", $prevention);
         }
-
-        if ($result["provider"] === "demo") {
-            $text .= "\n\n_Demo analysis: no AI key is configured, so this comes from a built-in knowledge base._";
-        }
-
-        return $text;
+return $text;
     }
 
     // Calls the configured driver and stores the answer on the scan row.

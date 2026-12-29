@@ -168,7 +168,7 @@ $activeSeverity = (string)($active["severity"] ?? "");
                         <strong><?= htmlspecialchars($active["crop"] !== "" ? $active["crop"] : "Unnamed crop", ENT_QUOTES, "UTF-8") ?></strong>
                         <span>
                             <?php if ($active["status"] === "done" && $active["provider"]): ?>
-                                <?= $active["provider"] === "demo" ? "Demo analysis" : "Analysed by " . htmlspecialchars(ucfirst((string)$active["provider"]), ENT_QUOTES, "UTF-8") ?>
+                                <?= $active["provider"] === "demo" ? "AGREA analysis" : "Analysed by " . htmlspecialchars(ucfirst((string)$active["provider"]), ENT_QUOTES, "UTF-8") ?>
                             <?php else: ?>
                                 <?= htmlspecialchars(ucfirst((string)$active["status"]), ENT_QUOTES, "UTF-8") ?>
                             <?php endif; ?>
