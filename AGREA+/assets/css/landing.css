@@ -16,18 +16,15 @@
     --lp-nav-bg: rgba(248, 248, 242, .88);
 }
 html[data-theme="dark"] {
-    --lp-ink: #e8efe4;
-    --lp-muted: #a7b3a5;
-    --lp-bg: #1b211b;
-    --lp-page-bg:
-        radial-gradient(ellipse at 12% 14%, rgba(75, 120, 76, .18), transparent 34%),
-        radial-gradient(ellipse at 88% 38%, rgba(139, 111, 69, .08), transparent 32%),
-        linear-gradient(140deg, #1b211b 0%, #242923 56%, #28251f 100%);
-    --lp-soft: #252b25;
-    --lp-line: #3b473b;
-    --lp-accent: #a9cb9d;
-    --lp-card: #252b25;
-    --lp-nav-bg: rgba(27, 33, 27, .88);
+    --lp-ink: #f5f5f7;
+    --lp-muted: #a1a1a6;
+    --lp-bg: #000000;
+    --lp-page-bg: #000000;
+    --lp-soft: #1c1c1e;
+    --lp-line: #38383a;
+    --lp-accent: #30d158;
+    --lp-card: #1c1c1e;
+    --lp-nav-bg: rgba(0, 0, 0, .78);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
