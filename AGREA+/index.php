@@ -198,6 +198,18 @@ switch ($action) {
         $controller->community();
         break;
 
+    case "post":
+        require_once "controllers/CommunityController.php";
+        $controller = new CommunityController();
+        $controller->post();
+        break;
+
+    case "votePost":
+        require_once "controllers/CommunityController.php";
+        $controller = new CommunityController();
+        $controller->votePost();
+        break;
+
     case "createPost":
         require_once "controllers/CommunityController.php";
         $controller = new CommunityController();

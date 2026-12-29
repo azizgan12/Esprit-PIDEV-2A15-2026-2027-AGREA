@@ -34,3 +34,60 @@ if (mediaInput) {
     preview.append(element);
   });
 }
+
+
+/* Reddit-style voting without reloading the page */
+(function () {
+    "use strict";
+    var boxes = document.querySelectorAll("[data-vote-box]");
+    if (!boxes.length) { return; }
+
+    function csrf() {
+        var field = document.querySelector('input[name="csrf_token"]');
+        return field ? field.value : (window.AGREA_CSRF || "");
+    }
+
+    Array.prototype.forEach.call(boxes, function (box) {
+        Array.prototype.forEach.call(box.querySelectorAll("form"), function (form) {
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                var button = form.querySelector(".rd-arrow");
+                if (!button) { return; }
+                button.disabled = true;
+
+                var data = new FormData(form);
+                data.set("csrf_token", csrf());
+
+                fetch("index.php?action=votePost", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "X-Requested-With": "fetch" },
+                    body: data
+                }).then(function (response) { return response.json(); }).then(function (result) {
+                    button.disabled = false;
+                    if (!result || !result.ok) { return; }
+                    var score = box.querySelector("[data-score]");
+                    if (score) {
+                        score.textContent = result.score;
+                        score.classList.remove("rd-pop");
+                        void score.offsetWidth;
+                        score.classList.add("rd-pop");
+                    }
+                    var up = box.querySelector(".rd-up");
+                    var down = box.querySelector(".rd-down");
+                    if (up) {
+                        up.classList.toggle("is-on", !!result.liked);
+                        up.setAttribute("aria-pressed", result.liked ? "true" : "false");
+                    }
+                    if (down) {
+                        down.classList.toggle("is-on", !!result.disliked);
+                        down.setAttribute("aria-pressed", result.disliked ? "true" : "false");
+                    }
+                }).catch(function () {
+                    button.disabled = false;
+                    form.submit();
+                });
+            });
+        });
+    });
+})();

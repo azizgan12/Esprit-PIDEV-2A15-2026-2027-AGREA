@@ -24,6 +24,21 @@ class CommunityController
 
     public function __construct()
     {
+        // Reddit-style votes: post_likes = upvotes, post_downvotes = downvotes.
+        try {
+            require_once __DIR__ . "/../config/database.php";
+            $database = new Database();
+            $database->connect()->exec("
+                CREATE TABLE IF NOT EXISTS post_downvotes (
+                    post_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (post_id, user_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+        } catch (Throwable $error) {
+            error_log("AGREA community votes: " . $error->getMessage());
+        }
         $database = new Database();
         $this->pdo = $database->connect();
     }
@@ -94,6 +109,10 @@ class CommunityController
     // Go back to the feed, keeping the filter and page the user was on
     private function backToFeed(?int $postId = null, bool $openComments = false)
     {
+        if (!empty($_POST["return_post"])) {
+            header("Location: index.php?action=post&id=" . (int)$_POST["return_post"] . "#comments");
+            exit;
+        }
         $category = $_POST["category_filter"] ?? "";
         $page = (int)($_POST["page"] ?? 1);
 
@@ -193,6 +212,9 @@ class CommunityController
                            u.name, u.role, u.profile_picture,
                            (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS like_count,
                            (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count,
+                           (SELECT COUNT(*) FROM post_downvotes d WHERE d.post_id = p.post_id) AS downvotes,
+                           EXISTS(SELECT 1 FROM post_downvotes d2
+                                  WHERE d2.post_id = p.post_id AND d2.user_id = ?) AS disliked,
                            EXISTS(SELECT 1 FROM post_likes l2
                                   WHERE l2.post_id = p.post_id AND l2.user_id = ?) AS liked
                     FROM posts p
@@ -205,12 +227,17 @@ class CommunityController
                             : "p.pinned DESC, p.created_at DESC, p.post_id DESC")) . "
                     LIMIT $limit OFFSET $offset";
             $stmt = $this->pdo->prepare($sql);
-            $stmt->execute(array_merge([$currentUserId], $params));
+            $stmt->execute(array_merge([$currentUserId, $currentUserId], $params));
             $posts = $stmt->fetchAll();
 
             foreach ($this->pdo->query("SELECT category, COUNT(*) AS c FROM posts GROUP BY category")->fetchAll() as $row) {
                 $categoryCounts[$row["category"]] = (int)$row["c"];
             }
+            $communityStats = [
+                "posts" => (int)$this->pdo->query("SELECT COUNT(*) FROM posts")->fetchColumn(),
+                "comments" => (int)$this->pdo->query("SELECT COUNT(*) FROM comments")->fetchColumn(),
+                "members" => (int)$this->pdo->query("SELECT COUNT(*) FROM users")->fetchColumn(),
+            ];
             $topMembers = $this->pdo->query("
                 SELECT u.name, u.role, u.profile_picture, COUNT(p.post_id) AS posts,
                        (SELECT COUNT(*) FROM post_likes l JOIN posts pp ON pp.post_id = l.post_id WHERE pp.user_id = u.user_id) AS likes
@@ -360,6 +387,139 @@ class CommunityController
     }
 
     /* ---------- likes ---------- */
+
+    /**
+     * Reddit-style vote: up / down. Toggling the active vote removes it.
+     * Returns JSON when called by the in-page vote buttons.
+     */
+    public function votePost()
+    {
+        $this->requireLogin();
+        $this->requirePostMethod();
+
+        $postId = (int)($_POST["post_id"] ?? 0);
+        $vote = (string)($_POST["vote"] ?? "");
+        $userId = (int)$_SESSION["user_id"];
+        $isAjax = ($_SERVER["HTTP_X_REQUESTED_WITH"] ?? "") === "fetch";
+
+        if (!$this->findPost($postId) || !in_array($vote, ["up", "down"], true)) {
+            if ($isAjax) {
+                header("Content-Type: application/json; charset=utf-8");
+                http_response_code(400);
+                echo json_encode(["error" => "This post no longer exists."]);
+                exit;
+            }
+            $this->flash("error", "This post no longer exists.");
+            $this->backToFeed();
+        }
+
+        $liked = $this->pdo->prepare("SELECT COUNT(*) FROM post_likes WHERE post_id = ? AND user_id = ?");
+        $liked->execute([$postId, $userId]);
+        $hasUp = (int)$liked->fetchColumn() > 0;
+
+        $disliked = $this->pdo->prepare("SELECT COUNT(*) FROM post_downvotes WHERE post_id = ? AND user_id = ?");
+        $disliked->execute([$postId, $userId]);
+        $hasDown = (int)$disliked->fetchColumn() > 0;
+
+        if ($vote === "up") {
+            $this->pdo->prepare("DELETE FROM post_downvotes WHERE post_id = ? AND user_id = ?")->execute([$postId, $userId]);
+            if ($hasUp) {
+                $this->pdo->prepare("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?")->execute([$postId, $userId]);
+                $hasUp = false;
+            } else {
+                $this->pdo->prepare("INSERT IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)")->execute([$postId, $userId]);
+                $hasUp = true;
+            }
+        } else {
+            $this->pdo->prepare("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?")->execute([$postId, $userId]);
+            $hasUp = false;
+            if ($hasDown) {
+                $this->pdo->prepare("DELETE FROM post_downvotes WHERE post_id = ? AND user_id = ?")->execute([$postId, $userId]);
+                $hasDown = false;
+            } else {
+                $this->pdo->prepare("INSERT IGNORE INTO post_downvotes (post_id, user_id) VALUES (?, ?)")->execute([$postId, $userId]);
+                $hasDown = true;
+            }
+        }
+
+        if ($isAjax) {
+            $upCount = (int)$this->pdo->query("SELECT COUNT(*) FROM post_likes WHERE post_id = " . (int)$postId)->fetchColumn();
+            $downCount = (int)$this->pdo->query("SELECT COUNT(*) FROM post_downvotes WHERE post_id = " . (int)$postId)->fetchColumn();
+            header("Content-Type: application/json; charset=utf-8");
+            echo json_encode([
+                "ok" => true,
+                "score" => $upCount - $downCount,
+                "liked" => $hasUp,
+                "disliked" => $hasDown,
+            ]);
+            exit;
+        }
+
+        if (($_POST["return"] ?? "") === "post") {
+            header("Location: index.php?action=post&id=" . $postId);
+            exit;
+        }
+        $this->backToFeed($postId);
+    }
+
+    /* ---------- single post page ---------- */
+
+    public function post()
+    {
+        $this->requireLogin();
+        $postId = (int)($_GET["id"] ?? 0);
+        $currentUserId = (int)$_SESSION["user_id"];
+        $isAdmin = $this->isAdmin();
+
+        $stmt = $this->pdo->prepare("
+            SELECT p.post_id, p.user_id, p.category, p.content, p.pinned, p.video_mime, p.created_at, p.updated_at,
+                   TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS age_seconds,
+                   u.name, u.role, u.profile_picture,
+                   (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS like_count,
+                   (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count,
+                   (SELECT COUNT(*) FROM post_downvotes d WHERE d.post_id = p.post_id) AS downvotes,
+                   EXISTS(SELECT 1 FROM post_likes l2 WHERE l2.post_id = p.post_id AND l2.user_id = ?) AS liked,
+                   EXISTS(SELECT 1 FROM post_downvotes d2 WHERE d2.post_id = p.post_id AND d2.user_id = ?) AS disliked
+            FROM posts p JOIN users u ON u.user_id = p.user_id
+            WHERE p.post_id = ?
+        ");
+        $stmt->execute([$currentUserId, $currentUserId, $postId]);
+        $post = $stmt->fetch();
+
+        if (!$post) {
+            $this->flash("error", "This post no longer exists.");
+            header("Location: index.php?action=community");
+            exit;
+        }
+
+        $commentsStmt = $this->pdo->prepare("
+            SELECT c.comment_id, c.post_id, c.user_id, c.content, c.created_at,
+                   TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS age_seconds,
+                   u.name, u.role, u.profile_picture
+            FROM comments c JOIN users u ON u.user_id = c.user_id
+            WHERE c.post_id = ?
+            ORDER BY c.created_at ASC, c.comment_id ASC
+        ");
+        $commentsStmt->execute([$postId]);
+        $comments = $commentsStmt->fetchAll();
+
+        $relatedStmt = $this->pdo->prepare("
+            SELECT p.post_id, p.content, p.category, u.name,
+                   (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.post_id) AS like_count,
+                   (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count
+            FROM posts p JOIN users u ON u.user_id = p.user_id
+            WHERE p.post_id <> ? AND p.category = ?
+            ORDER BY p.created_at DESC LIMIT 4
+        ");
+        $relatedStmt->execute([$postId, $post["category"]]);
+        $related = $relatedStmt->fetchAll();
+
+        $categories = self::CATEGORIES;
+        $flash = $this->pullFlash();
+        $isOwner = (int)$post["user_id"] === $currentUserId;
+
+        require __DIR__ . "/../views/community/post.php";
+    }
 
     public function toggleLike()
     {
