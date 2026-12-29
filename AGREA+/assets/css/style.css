@@ -4470,3 +4470,123 @@ html[data-theme="dark"] .rd-award { background: #10231A; }
 .com-hero-art span:nth-child(3) { animation-delay: 1.6s; }
 .com-hero-art span:nth-child(4) { animation-delay: 2.4s; }
 @keyframes rd-float { 50% { transform: translateY(-5px); } }
+
+
+/* ==========================================================================
+   AGREA — Equipment: map, near me, badges, messaging
+   ========================================================================== */
+.eq-map-panel { margin: 14px 0 4px; }
+.eq-map-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.eq-near-btn {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--white);
+    color: var(--forest);
+    padding: 8px 16px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+}
+.eq-near-btn:hover { background: var(--mint); border-color: var(--light); }
+.eq-near-btn[disabled] { opacity: .5; cursor: not-allowed; }
+.eq-near-note { font-size: 12px; color: var(--muted); }
+.eq-map-canvas { height: 280px; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; background: #EAF2E9; z-index: 0; }
+.eq-distance { display: inline-flex; padding: 2px 8px; border-radius: 999px; background: #E7F3E7; color: #2F7A45; font-size: 10.5px; font-weight: 800; margin-left: 6px; }
+.eq-owner-badge { display: inline-flex; padding: 1px 8px; border-radius: 999px; background: #F2F7EE; border: 1px solid #CFE3CD; color: #2C5C3B; font-size: 10.5px; font-weight: 800; }
+.eq-inbox { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.eq-inbox li a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); text-decoration: none; color: var(--ink); transition: border-color .15s ease, box-shadow .15s ease; }
+.eq-inbox li a:hover { border-color: var(--light); box-shadow: 0 10px 26px rgba(20, 48, 35, .08); }
+.eq-inbox li.is-unread a { border-color: #B9DDBE; background: #F7FCF6; }
+.eq-inbox-avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--mint); color: var(--forest); display: grid; place-items: center; font-weight: 800; }
+.eq-inbox-body { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.eq-inbox-body strong { font-size: 13px; color: var(--forest); }
+.eq-inbox-body span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-inbox-body small { font-size: 10.5px; color: var(--muted); }
+.eq-inbox-count { flex: none; min-width: 20px; height: 20px; border-radius: 999px; background: #2F7A45; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 6px; }
+.eq-chat { display: grid; gap: 12px; }
+.eq-chat-thread { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--white); min-height: 200px; max-height: 55vh; overflow-y: auto; align-content: start; }
+.eq-chat-msg { max-width: 75%; display: grid; gap: 3px; justify-self: start; }
+.eq-chat-msg.is-mine { justify-self: end; text-align: right; }
+.eq-chat-bubble { padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: #F2F7F1; border: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; text-align: left; }
+.eq-chat-msg.is-mine .eq-chat-bubble { background: var(--forest); border-color: var(--forest); color: #fff; border-radius: 16px 16px 4px 16px; }
+.eq-chat-msg small { font-size: 10px; color: var(--muted); }
+.eq-chat-form { display: flex; gap: 8px; }
+.eq-chat-form input[type="text"] { flex: 1; padding: 11px 14px; border: 1px solid var(--line); border-radius: 999px; font: inherit; font-size: 13.5px; background: var(--white); color: var(--ink); }
+.eq-chat-form .primary-action { border-radius: 999px; }
+
+
+/* ==========================================================================
+   AGREA — Assistant: conversation list, actions, feedback, floating widget
+   ========================================================================== */
+.bot-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+.bot-side {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--white);
+    box-shadow: var(--shadow-sm);
+    position: sticky;
+    top: 96px;
+}
+.bot-side-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--forest); font-weight: 800; }
+.bot-side-head span { background: var(--mint); color: var(--forest); border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+.bot-conv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bot-conv-list li { display: flex; align-items: center; gap: 4px; border: 1px solid transparent; border-radius: 12px; }
+.bot-conv-list li.is-active { background: var(--mint); border-color: var(--light); }
+.bot-conv-open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 10px; text-decoration: none; color: var(--ink); }
+.bot-conv-open strong { font-size: 12.5px; color: var(--forest); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bot-conv-open small { font-size: 10.5px; color: var(--muted); }
+.bot-conv-del { flex: none; padding: 6px 9px; color: var(--muted); text-decoration: none; font-size: 12px; border-radius: 8px; }
+.bot-conv-del:hover { background: #FBEAE8; color: #B23A2B; }
+.bot-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bot-action { display: inline-flex; padding: 5px 11px; border-radius: 999px; background: #EEF4EC; color: #2C5C3B; font-size: 11.5px; font-weight: 800; text-decoration: none; border: 1px solid #D8E6D6; }
+.bot-action:hover { background: #E1F0DF; }
+.bot-feedback { display: flex; gap: 4px; margin-top: 8px; }
+.bot-fb { border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 2px 7px; font-size: 13px; cursor: pointer; opacity: .55; }
+.bot-fb:hover { opacity: 1; background: var(--mint); }
+.bot-fb.is-on { opacity: 1; background: var(--mint); border-color: var(--light); }
+.agrea-aw { position: fixed; right: 22px; bottom: 22px; z-index: 120; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.agrea-aw-toggle {
+    width: 52px; height: 52px; border-radius: 50%; border: 0;
+    background: linear-gradient(135deg, #2F7A45, #1F4531); color: #fff;
+    display: grid; place-items: center; cursor: pointer;
+    box-shadow: 0 14px 30px rgba(20, 48, 35, .35); transition: transform .15s ease;
+}
+.agrea-aw-toggle:hover { transform: translateY(-2px); }
+.agrea-aw-panel {
+    width: 340px; max-width: calc(100vw - 32px);
+    height: 440px; max-height: calc(100vh - 110px);
+    display: flex; flex-direction: column;
+    border: 1px solid var(--line); border-radius: 20px;
+    background: var(--white); box-shadow: 0 30px 70px rgba(8, 20, 13, .30); overflow: hidden;
+}
+.agrea-aw-panel[hidden] { display: none; }
+.agrea-aw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; background: var(--forest); color: #fff; }
+.agrea-aw-head strong { font-size: 13px; letter-spacing: .02em; }
+.agrea-aw-head-actions { display: flex; align-items: center; gap: 10px; }
+.agrea-aw-head-actions a { color: #BFE9CB; font-size: 11.5px; text-decoration: none; }
+.agrea-aw-head-actions button { border: 0; background: transparent; color: #fff; cursor: pointer; font-size: 14px; }
+.agrea-aw-thread { flex: 1; overflow-y: auto; padding: 12px; display: grid; gap: 8px; align-content: start; }
+.agrea-aw-thread .bot-msg { display: flex; gap: 8px; }
+.agrea-aw-thread .bot-msg.is-user { flex-direction: row-reverse; }
+.agrea-aw-thread .bot-avatar { width: 26px; height: 26px; font-size: 11px; }
+.agrea-aw-thread .bot-bubble { font-size: 12.5px; padding: 8px 11px; }
+.agrea-aw-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--line); }
+.agrea-aw-form input[type="text"] { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 9px 13px; font: inherit; font-size: 12.5px; }
+.agrea-aw-form button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--forest); color: #fff; cursor: pointer; font-size: 13px; }
+html[data-theme="dark"] .bot-side { background: #10231A; border-color: #22402C; }
+html[data-theme="dark"] .agrea-aw-panel { background: #10231A; border-color: #22402C; }
+html[data-theme="dark"] .bot-conv-open strong { color: #BFE9CB; }
+@media (max-width: 900px) {
+    .bot-layout { grid-template-columns: 1fr; }
+    .bot-side { position: static; }
+}
+
+
+/* ghost buttons inside .farm-actions must not become white on white */
+.dashboard-heading .farm-actions a.pd-btn-ghost,
+.farm-actions a.pd-btn-ghost { color: var(--forest); }

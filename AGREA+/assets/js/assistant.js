@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AGREA — Assistant: chat + voice input (Web Speech) + voice replies
+   AGREA — Assistant: multi-conversation chat, voice, feedback, action buttons
    ========================================================================== */
 (function () {
     "use strict";
@@ -10,14 +10,26 @@
     var mic = document.getElementById("bot-mic");
     var hint = document.getElementById("bot-hint");
     var toggle = document.getElementById("bot-voice-toggle");
+    var conversationField = document.getElementById("bot-conversation");
+    var shell = document.querySelector(".bot-shell");
 
     if (!form || !input || !thread) {
         return;
     }
 
     var voiceOn = false;
-    var locale = window.AGREA_LOCALE || "en";
-    var speechLang = locale === "fr" ? "fr-FR" : (locale === "ar" ? "ar-TN" : "en-US");
+    var localeMap = { en: "en-US", fr: "fr-FR", ar: "ar-TN" };
+    var speechLang = localeMap[(window.AGREA_LOCALE || "en").slice(0, 2)] || "en-US";
+
+    function languageOf(text) {
+        if (/[\u0600-\u06FF]/.test(text)) {
+            return "ar-TN";
+        }
+        if (/\b(le|la|les|des|une|est|pour|avec|bonjour|merci|m[ée]t[ée]o|plante|maladie)\b/i.test(text)) {
+            return "fr-FR";
+        }
+        return "en-US";
+    }
 
     function escapeHtml(value) {
         return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, function (char) {
@@ -34,16 +46,43 @@
         }).join("<br>");
     }
 
-    function addBubble(role, text) {
+    function csrf() {
+        var field = form.querySelector('input[name="csrf_token"]');
+        return field ? field.value : (window.AGREA_CSRF || "");
+    }
+
+    function actionsHtml(actions) {
+        if (!actions || !actions.length) {
+            return "";
+        }
+        return '<div class="bot-actions">' + actions.map(function (action) {
+            return '<a class="bot-action" href="' + escapeHtml(action.href || "#") + '">' + escapeHtml(action.label || "") + "</a>";
+        }).join("") + "</div>";
+    }
+
+    function feedbackHtml(messageId) {
+        if (!messageId) {
+            return "";
+        }
+        return '<div class="bot-feedback">' +
+            '<button type="button" class="bot-fb" data-assistant-feedback data-message="' + messageId + '" data-value="1" aria-label="Good answer">👍</button>' +
+            '<button type="button" class="bot-fb" data-assistant-feedback data-message="' + messageId + '" data-value="-1" aria-label="Bad answer">👎</button>' +
+            "</div>";
+    }
+
+    function addBubble(role, text, actions, messageId) {
         var row = document.createElement("div");
         row.className = "bot-msg " + (role === "user" ? "is-user" : "is-bot");
+        if (messageId) {
+            row.setAttribute("data-message-id", messageId);
+        }
         var avatar = document.createElement("span");
         avatar.className = "bot-avatar";
         avatar.setAttribute("aria-hidden", "true");
         avatar.textContent = role === "user" ? "U" : "A";
         var bubble = document.createElement("div");
         bubble.className = "bot-bubble";
-        bubble.innerHTML = format(text);
+        bubble.innerHTML = format(text) + actionsHtml(actions) + feedbackHtml(messageId);
         row.appendChild(avatar);
         row.appendChild(bubble);
         thread.appendChild(row);
@@ -61,6 +100,23 @@
             utterance.lang = speechLang;
             utterance.rate = 1;
             window.speechSynthesis.speak(utterance);
+        } catch (e) {}
+    }
+
+    function setConversation(id) {
+        if (!id) {
+            return;
+        }
+        if (conversationField) {
+            conversationField.value = String(id);
+        }
+        if (shell) {
+            shell.setAttribute("data-conversation", String(id));
+        }
+        try {
+            var url = new URL(window.location.href);
+            url.searchParams.set("c", String(id));
+            window.history.replaceState(null, "", url.toString());
         } catch (e) {}
     }
 
@@ -87,7 +143,11 @@
         }).then(function (data) {
             bubble.classList.remove("is-typing");
             if (data && data.reply) {
-                bubble.innerHTML = format(data.reply);
+                speechLang = localeMap[(data.lang || "en")] || languageOf(data.reply);
+                bubble.innerHTML = format(data.reply) + actionsHtml(data.actions || []) + feedbackHtml(data.message_id || 0);
+                if (data.conversation_id) {
+                    setConversation(data.conversation_id);
+                }
                 speak(data.reply);
             } else {
                 bubble.textContent = (data && data.error) || "Sorry, I could not answer that.";
@@ -136,10 +196,7 @@
         if (hint) {
             hint.textContent = "Voice input is not supported in this browser — type your question instead.";
         }
-        return;
-    }
-
-    if (mic) {
+    } else if (mic) {
         mic.addEventListener("click", function () {
             var recognition = new Recognition();
             recognition.lang = speechLang;
@@ -176,4 +233,36 @@
             }
         });
     }
+
+    /* feedback 👍 / 👎 */
+    document.addEventListener("click", function (event) {
+        if (!event.target.closest) {
+            return;
+        }
+        var button = event.target.closest("[data-assistant-feedback]");
+        if (!button) {
+            return;
+        }
+        event.preventDefault();
+        var body = new URLSearchParams();
+        body.set("message_id", button.getAttribute("data-message"));
+        body.set("value", button.getAttribute("data-value"));
+        body.set("csrf_token", csrf());
+        fetch("index.php?action=assistantFeedback", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "fetch" },
+            body: body
+        }).then(function (response) {
+            return response.json();
+        }).then(function (data) {
+            if (!data || !data.ok) {
+                return;
+            }
+            var box = button.parentNode;
+            Array.prototype.forEach.call(box.querySelectorAll("[data-assistant-feedback]"), function (other) {
+                other.classList.toggle("is-on", Number(other.getAttribute("data-value")) === data.feedback);
+            });
+        }).catch(function () {});
+    });
 })();

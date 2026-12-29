@@ -20,6 +20,7 @@ $sort = (string)($_GET["sort"] ?? "newest");
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/style.css?v=<?= filemtime(__DIR__ . "/../../assets/css/style.css") ?>">
+    <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
 </head>
 <body class="agr-botanical">
 <?php require __DIR__ . "/../shared/sidebar.php"; ?>
@@ -32,6 +33,7 @@ $sort = (string)($_GET["sort"] ?? "newest");
             <p>Everything the AGREA community owns: tractors, irrigation kits, sprayers and hand tools, with condition, quantity and price.</p>
         </div>
         <div class="farm-actions">
+            <a class="pd-btn-ghost" href="index.php?action=equipmentInbox">✉ Messages<?= !empty($unreadMessages) ? " · " . (int)$unreadMessages : "" ?></a>
             <a class="primary-action" href="index.php?action=equipmentSave">Add equipment</a>
         </div>
     </div>
@@ -86,10 +88,20 @@ $sort = (string)($_GET["sort"] ?? "newest");
         </form>
     </section>
 
+    <section class="eq-map-panel" aria-label="Equipment map">
+        <div class="eq-map-tools">
+            <button type="button" class="eq-near-btn" id="eq-near-btn">📍 Near me</button>
+            <span class="eq-near-note" id="eq-near-note"></span>
+        </div>
+        <div class="eq-map-canvas" id="eq-map" role="application" aria-label="Map of the equipment"></div>
+    </section>
+
     <div id="eq-results" aria-live="polite">
         <?php require __DIR__ . "/_results.php"; ?>
     </div>
 </main>
+<script src="assets/vendor/leaflet/leaflet.js" defer></script>
+<script src="assets/js/equipment-map.js?v=<?= filemtime(__DIR__ . "/../../assets/js/equipment-map.js") ?>" defer></script>
 <script src="assets/js/validate.js?v=<?= filemtime(__DIR__ . "/../../assets/js/validate.js") ?>" defer></script>
 <script src="assets/js/app.js?v=<?= filemtime(__DIR__ . "/../../assets/js/app.js") ?>" defer></script>
 </body>

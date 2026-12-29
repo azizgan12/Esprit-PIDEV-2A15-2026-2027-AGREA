@@ -309,10 +309,12 @@ switch ($action) {
     case "chatbot":
     case "chatbotSend":
     case "chatbotReset":
+    case "assistantFeedback":
         require_once "controllers/AssistantController.php";
         $controller = new AssistantController();
         if ($action === "chatbotSend") $controller->chatbotSend();
         elseif ($action === "chatbotReset") $controller->chatbotReset();
+        elseif ($action === "assistantFeedback") $controller->assistantFeedback();
         else $controller->chatbot();
         break;
 
@@ -364,6 +366,24 @@ switch ($action) {
         if ($action === "equipmentSave") $controller->equipmentSave();
         elseif ($action === "equipmentDelete") $controller->equipmentDelete();
         else $controller->equipmentItem();
+        break;
+
+    case "equipmentInbox":
+        require_once "controllers/EquipmentController.php";
+        $controller = new EquipmentController();
+        $controller->equipmentInbox();
+        break;
+
+    case "equipmentMessage":
+        require_once "controllers/EquipmentController.php";
+        $controller = new EquipmentController();
+        $controller->equipmentMessage();
+        break;
+
+    case "equipmentMessageSend":
+        require_once "controllers/EquipmentController.php";
+        $controller = new EquipmentController();
+        $controller->equipmentMessageSend();
         break;
 
     case "treeStats":

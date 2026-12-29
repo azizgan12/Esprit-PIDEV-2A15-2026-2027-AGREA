@@ -31,7 +31,7 @@ $available = (int)$item["available"] === 1;
         <section class="eq-detail-body">
             <span class="home-eyebrow"><?= htmlspecialchars(EquipmentController::categoryLabel($item["category"]), ENT_QUOTES, "UTF-8") ?></span>
             <h2><?= htmlspecialchars($item["name"], ENT_QUOTES, "UTF-8") ?></h2>
-            <p class="eq-detail-brand"><?= htmlspecialchars($item["brand"] !== "" ? $item["brand"] : "No brand given", ENT_QUOTES, "UTF-8") ?></p>
+            <p class="eq-detail-brand"><?= htmlspecialchars($item["brand"] !== "" ? $item["brand"] : "No brand given", ENT_QUOTES, "UTF-8") ?> · by <strong><?= htmlspecialchars($item["owner_name"], ENT_QUOTES, "UTF-8") ?></strong><?php $ownerBadge = EquipmentController::ownerBadge($item); if ($ownerBadge !== ""): ?> <span class="eq-owner-badge"><?= htmlspecialchars($ownerBadge, ENT_QUOTES, "UTF-8") ?></span><?php endif; ?></p>
 
             <div class="eq-detail-facts">
                 <div>
@@ -87,6 +87,10 @@ $available = (int)$item["available"] === 1;
                         <button class="agr-watch-btn<?= !empty($watching) ? " is-on" : "" ?>" type="submit"><?= !empty($watching) ? "You will be notified" : "Notify me when available" ?></button>
                     </form>
                 <?php endif; ?>
+                <?php if (!$isOwner): ?>
+                    <a class="primary-action" href="index.php?action=equipmentMessage&amp;id=<?= (int)$item["equipment_id"] ?>">✉ Message the owner</a>
+                <?php endif; ?>
+                <a href="index.php?action=equipmentInbox">Messages</a>
                 <a href="mailto:<?= htmlspecialchars($item["owner_mail"], ENT_QUOTES, "UTF-8") ?>">Contact the owner</a>
             </div>
 

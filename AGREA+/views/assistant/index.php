@@ -1,6 +1,6 @@
 <?php
 /**
- * AGREA Assistant — chat page with voice input (Web Speech) and voice replies.
+ * AGREA Assistant — multi-conversation chat with voice, feedback and actions.
  */
 $format = static function (string $text): string {
     $safe = htmlspecialchars($text, ENT_QUOTES, "UTF-8");
@@ -20,6 +20,11 @@ $format = static function (string $text): string {
     }
     return $html;
 };
+$e = static function ($value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
+};
+$activeId = $active ? (int)$active["conversation_id"] : 0;
+$suggestions = ["Weather in Gafsa", "How do I filter the equipment?", "Tell me about powdery mildew", "How do I get my invoice?", "How do the notifications work?"];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -45,50 +50,97 @@ $format = static function (string $text): string {
         </div>
         <div class="pd-app-actions">
             <button class="pd-btn-ghost" type="button" id="bot-voice-toggle" aria-pressed="false">Voice replies: off</button>
-            <a class="pd-btn-ghost" href="index.php?action=chatbotReset">Clear chat</a>
+            <a class="pd-btn-ghost" href="index.php?action=chatbot&amp;new=1">+ New chat</a>
         </div>
     </header>
 
-    <section class="bot-shell">
-        <div class="bot-thread" id="bot-thread" aria-live="polite">
-            <?php if (!$history): ?>
-                <div class="bot-msg is-bot">
-                    <span class="bot-avatar" aria-hidden="true">A</span>
-                    <div class="bot-bubble">
-                        Hello! I am the AGREA assistant.<br>
-                        Try: “Weather in Gafsa”, “How do I filter equipment?”, “Tell me about powdery mildew”, or “How do I get my invoice?”.
-                        <span class="bot-mode">AI driver: <?= htmlspecialchars((string)$aiDriver, ENT_QUOTES, "UTF-8") ?></span>
-                    </div>
-                </div>
+    <div class="bot-layout">
+        <aside class="bot-side" aria-label="Conversations">
+            <div class="bot-side-head">
+                <strong>Conversations</strong>
+                <span><?= count($conversations) ?></span>
+            </div>
+            <?php if (!$conversations): ?>
+                <p class="form-hint">No conversation yet.</p>
             <?php else: ?>
-                <?php foreach ($history as $turn): ?>
-                    <?php $isUser = ($turn["role"] ?? "") === "user"; ?>
-                    <div class="bot-msg <?= $isUser ? "is-user" : "is-bot" ?>">
-                        <span class="bot-avatar" aria-hidden="true"><?= $isUser ? "U" : "A" ?></span>
-                        <div class="bot-bubble"><?= $format((string)($turn["content"] ?? "")) ?></div>
-                    </div>
-                <?php endforeach; ?>
+                <ul class="bot-conv-list">
+                    <?php foreach ($conversations as $conversation): ?>
+                        <li class="<?= $activeId === (int)$conversation["conversation_id"] ? "is-active" : "" ?>">
+                            <a class="bot-conv-open" href="index.php?action=chatbot&amp;c=<?= (int)$conversation["conversation_id"] ?>">
+                                <strong><?= $e(mb_strimwidth((string)$conversation["title"], 0, 46, "…")) ?></strong>
+                                <small><?= (int)$conversation["message_count"] ?> message<?= (int)$conversation["message_count"] === 1 ? "" : "s" ?></small>
+                            </a>
+                            <a class="bot-conv-del" href="index.php?action=chatbotReset&amp;c=<?= (int)$conversation["conversation_id"] ?>" onclick="return confirm('Delete this conversation?')" aria-label="Delete conversation">✕</a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
             <?php endif; ?>
-        </div>
+        </aside>
 
-        <div class="bot-suggest" aria-label="Suggestions">
-            <button type="button" data-bot-suggest="Weather in Gafsa">Weather in Gafsa</button>
-            <button type="button" data-bot-suggest="How do I filter the equipment catalogue?">Equipment filters</button>
-            <button type="button" data-bot-suggest="Tell me about powdery mildew">Powdery mildew</button>
-            <button type="button" data-bot-suggest="How do I export my order invoice?">Invoice PDF</button>
-            <button type="button" data-bot-suggest="How do I turn on the notifications?">Notifications</button>
-        </div>
+        <section class="bot-shell" data-conversation="<?= $activeId ?>">
+            <div class="bot-thread" id="bot-thread" aria-live="polite">
+                <?php if (!$messages): ?>
+                    <div class="bot-msg is-bot">
+                        <span class="bot-avatar" aria-hidden="true">A</span>
+                        <div class="bot-bubble">
+                            Hello! I am the AGREA assistant.<br>
+                            Try: “Weather in Gafsa”, “How do I filter equipment?”, “Tell me about powdery mildew”, or “How do I get my invoice?”.
+                            <span class="bot-mode">AI driver: <?= $e($aiDriver) ?></span>
+                        </div>
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($messages as $row):
+                        $isUser = ($row["role"] ?? "") === "user";
+                        $actions = [];
+                        if (!empty($row["actions"])) {
+                            $decoded = json_decode((string)$row["actions"], true);
+                            if (is_array($decoded)) {
+                                $actions = $decoded;
+                            }
+                        }
+                    ?>
+                        <div class="bot-msg <?= $isUser ? "is-user" : "is-bot" ?>" data-message-id="<?= (int)$row["message_id"] ?>">
+                            <span class="bot-avatar" aria-hidden="true"><?= $isUser ? "U" : "A" ?></span>
+                            <div class="bot-bubble">
+                                <?= $format((string)$row["content"]) ?>
+                                <?php if (!$isUser && $actions): ?>
+                                    <div class="bot-actions">
+                                        <?php foreach ($actions as $action): ?>
+                                            <a class="bot-action" href="<?= $e($action["href"] ?? "") ?>"><?= $e($action["label"] ?? "") ?></a>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if (!$isUser): ?>
+                                    <div class="bot-feedback">
+                                        <button type="button" class="bot-fb<?= (int)($row["feedback"] ?? 0) === 1 ? " is-on" : "" ?>" data-assistant-feedback data-message="<?= (int)$row["message_id"] ?>" data-value="1" aria-label="Good answer">👍</button>
+                                        <button type="button" class="bot-fb<?= (int)($row["feedback"] ?? 0) === -1 ? " is-on" : "" ?>" data-assistant-feedback data-message="<?= (int)$row["message_id"] ?>" data-value="-1" aria-label="Bad answer">👎</button>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
 
-        <form class="bot-compose" id="bot-form" method="post" action="index.php?action=chatbotSend" novalidate>
-            <?= csrf_field() ?>
-            <button class="bot-mic" type="button" id="bot-mic" aria-label="Talk to the assistant" title="Talk to the assistant">🎤</button>
-            <input class="bot-input" id="bot-input" name="message" type="text" autocomplete="off" maxlength="1000"
-                   placeholder="Type your question, or press the microphone…">
-            <button class="bot-send" type="submit">Send</button>
-        </form>
-        <p class="bot-hint" id="bot-hint">Voice input works in Chrome, Edge and Safari (microphone permission required).</p>
-    </section>
+            <div class="bot-suggest" aria-label="Suggestions">
+                <?php foreach ($suggestions as $suggestion): ?>
+                    <button type="button" data-bot-suggest="<?= $e($suggestion) ?>"><?= $e($suggestion) ?></button>
+                <?php endforeach; ?>
+            </div>
+
+            <form class="bot-compose" id="bot-form" method="post" action="index.php?action=chatbotSend" novalidate>
+                <?= csrf_field() ?>
+                <input type="hidden" name="conversation_id" value="<?= $activeId ?>" id="bot-conversation">
+                <button class="bot-mic" type="button" id="bot-mic" aria-label="Talk to the assistant" title="Talk to the assistant">🎤</button>
+                <input class="bot-input" id="bot-input" name="message" type="text" autocomplete="off" maxlength="1000"
+                       placeholder="Type your question, or press the microphone…">
+                <button class="bot-send" type="submit">Send</button>
+            </form>
+            <p class="bot-hint" id="bot-hint">Voice input works in Chrome, Edge and Safari (microphone permission required). The assistant answers in English, French or Arabic.</p>
+        </section>
+    </div>
 </main>
+<script src="assets/js/app.js?v=<?= filemtime(__DIR__ . "/../../assets/js/app.js") ?>" defer></script>
 <script src="assets/js/assistant.js?v=<?= filemtime(__DIR__ . "/../../assets/js/assistant.js") ?>" defer></script>
 </body>
 </html>

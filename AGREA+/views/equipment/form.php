@@ -102,12 +102,18 @@ $currentCondition = (string)($item["condition_status"] ?? "used");
                     <input id="price" name="price" type="text" inputmode="decimal" placeholder="Optional"
                            value="<?= ($item["price"] ?? null) !== null && ($item["price"] ?? "") !== "" ? htmlspecialchars((string)$item["price"], ENT_QUOTES, "UTF-8") : "" ?>" data-rules="number|min:0">
                 </div>
-                <div>
-                    <label for="location">Location</label>
-                    <input id="location" name="location" placeholder="Sfax, Tunisia"
-                           value="<?= htmlspecialchars((string)($item["location"] ?? ""), ENT_QUOTES, "UTF-8") ?>" data-rules="maxlen:255">
-                </div>
             </div>
+
+            <?php
+            $farm = [
+                "location" => (string)($item["location"] ?? ""),
+                "latitude" => (string)($item["latitude"] ?? ""),
+                "longitude" => (string)($item["longitude"] ?? ""),
+            ];
+            $pickerRequired = false;
+            $pickerWhat = "equipment";
+            require __DIR__ . "/../shared/location_picker.php";
+            ?>
 
             <label for="description">Description</label>
             <textarea id="description" name="description" rows="4"

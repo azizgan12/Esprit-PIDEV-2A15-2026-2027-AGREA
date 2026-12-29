@@ -19,7 +19,7 @@
     <section class="eq-grid" aria-label="Equipment">
         <?php foreach ($items as $item): ?>
             <?php $isOwner = (int)$item["user_id"] === (int)$_SESSION["user_id"]; ?>
-            <article class="eq-card<?= $isOwner ? " eq-card-mine" : "" ?>">
+            <article class="eq-card<?= $isOwner ? " eq-card-mine" : "" ?>" data-eq-lat="<?= htmlspecialchars((string)($item["latitude"] ?? ""), ENT_QUOTES, "UTF-8") ?>" data-eq-lng="<?= htmlspecialchars((string)($item["longitude"] ?? ""), ENT_QUOTES, "UTF-8") ?>">
                 <a class="eq-card-media" href="index.php?action=equipmentItem&amp;id=<?= (int)$item["equipment_id"] ?>">
                     <?php if (!empty($item["image_path"])): ?>
                         <img src="<?= htmlspecialchars($item["image_path"], ENT_QUOTES, "UTF-8") ?>" alt="" loading="lazy">
@@ -46,7 +46,7 @@
                             <span class="eq-price"><?= htmlspecialchars(number_format((float)$item["price"], 2), ENT_QUOTES, "UTF-8") ?> DT</span>
                         <?php endif; ?>
                     </div>
-                    <p class="eq-owner">by <?= htmlspecialchars($item["owner_name"], ENT_QUOTES, "UTF-8") ?><?= !empty($item["location"]) ? " · " . htmlspecialchars($item["location"], ENT_QUOTES, "UTF-8") : "" ?></p>
+                    <p class="eq-owner">by <?= htmlspecialchars($item["owner_name"], ENT_QUOTES, "UTF-8") ?><?php $ownerBadge = EquipmentController::ownerBadge($item); if ($ownerBadge !== ""): ?> <span class="eq-owner-badge"><?= htmlspecialchars($ownerBadge, ENT_QUOTES, "UTF-8") ?></span><?php endif; ?><?= !empty($item["location"]) ? " · " . htmlspecialchars($item["location"], ENT_QUOTES, "UTF-8") : "" ?></p>
                 </div>
             </article>
         <?php endforeach; ?>
