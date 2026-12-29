@@ -157,3 +157,20 @@ if (!function_exists("cm_render_comments")) {
         return $html;
     }
 }
+
+/** Outline icon for a community category (replaces the old emoji icons). */
+function cm_cat_icon(string $key): string
+{
+    require_once __DIR__ . "/../../config/icons.php";
+    $map = [
+        "" => "globe",
+        "general" => "leaf",
+        "question" => "help",
+        "advice" => "bulb",
+        "market" => "bag",
+        "pests" => "bug",
+        "water" => "droplet",
+        "saved" => "bookmark",
+    ];
+    return agrea_svg_icon($map[$key] ?? "leaf", "cm-icon");
+}

@@ -27,14 +27,6 @@
         <div class="error" role="status">The community is almost ready. Apply <code>database/schema.sql</code> to enable posts, comments and likes.</div>
     <?php else: ?>
 
-    <?php $storyIcons = ["general" => "🌿", "question" => "❓", "advice" => "💡", "market" => "🛒", "pests" => "🐛", "water" => "💧"]; ?>
-    <nav class="ig-stories" aria-label="Filter by category">
-        <a class="<?= $category === "" ? "active" : "" ?>" href="index.php?action=community"><span class="ig-ring" aria-hidden="true"><i>🌍</i></span><span>All</span></a>
-        <?php foreach ($categories as $key => $label): ?>
-            <a class="<?= $category === $key ? "active" : "" ?>" href="index.php?action=community&amp;category=<?= urlencode($key) ?>"><span class="ig-ring" aria-hidden="true"><i><?= $storyIcons[$key] ?? "🌱" ?></i></span><span><?= cm_e($label) ?></span></a>
-        <?php endforeach; ?>
-    </nav>
-
     
 
     <div class="com-layout">
@@ -42,13 +34,13 @@
             <div class="com-side-card">
                 <h3>Communities</h3>
                 <a class="com-community<?= $category === "" ? " is-active" : "" ?>" href="index.php?action=community&amp;sort=<?= urlencode($sort) ?>">
-                    <span class="com-community-icon" aria-hidden="true">🌍</span>
+                    <span class="com-community-icon" aria-hidden="true"><?= cm_cat_icon("") ?></span>
                     <span class="com-community-name">All posts</span>
                     <span class="com-community-count"><?= (int)$total ?></span>
                 </a>
                 <?php foreach ($categories as $key => $label): ?>
                     <a class="com-community<?= $category === $key ? " is-active" : "" ?>" href="index.php?action=community&amp;category=<?= urlencode($key) ?>&amp;sort=<?= urlencode($sort) ?>">
-                        <span class="com-community-icon" aria-hidden="true"><?= $storyIcons[$key] ?? "🌱" ?></span>
+                        <span class="com-community-icon" aria-hidden="true"><?= cm_cat_icon($key) ?></span>
                         <span class="com-community-name"><?= cm_e($label) ?></span>
                         <span class="com-community-count"><?= (int)($categoryCounts[$key] ?? 0) ?></span>
                     </a>
@@ -56,7 +48,7 @@
             </div>
             <div class="com-side-card">
                 <a class="com-community<?= (($_GET["action"] ?? "") === "savedPosts") ? " is-active" : "" ?>" href="index.php?action=savedPosts">
-                    <span class="com-community-icon" aria-hidden="true">🔖</span>
+                    <span class="com-community-icon" aria-hidden="true"><?= cm_cat_icon("saved") ?></span>
                     <span class="com-community-name">Saved posts</span>
                 </a>
             </div>

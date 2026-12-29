@@ -4594,3 +4594,36 @@ html[data-theme="dark"] .bot-conv-open strong { color: #BFE9CB; }
 .auth-back { margin: 0 0 8px; font-size: 12px; font-weight: 700; }
 .auth-back a { color: var(--green); text-decoration: none; }
 .auth-back a:hover { text-decoration: underline; }
+
+
+/* ==========================================================================
+   AGREA — outline icons (replace emoji in nav / account / community)
+   ========================================================================== */
+.nav-icon, .acct-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    color: currentColor;
+    transition: transform .15s ease;
+}
+.nav-icon svg, .acct-icon svg { width: 18px; height: 18px; display: block; }
+.app-sidebar nav a:hover .nav-icon { transform: scale(1.08); }
+.ig-drawer .nav-icon { width: 24px; min-width: 24px; height: 24px; }
+.ig-drawer .nav-icon svg { width: 20px; height: 20px; }
+.account-dropdown a { display: flex; align-items: center; gap: 9px; }
+.account-dropdown .acct-icon svg { width: 16px; height: 16px; }
+.com-community-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--green);
+}
+.com-community-icon .cm-icon { width: 18px; height: 18px; display: block; }
+.com-community.is-active .com-community-icon { color: var(--forest); }

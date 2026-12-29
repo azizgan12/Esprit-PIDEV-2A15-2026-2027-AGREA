@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../../config/icons.php";
 $agreaAction = $_GET["action"] ?? "";
 $agreaRole = $_SESSION["role"] ?? "";
 $agreaName = $_SESSION["name"] ?? "";
@@ -47,9 +48,9 @@ $agreaIsActive = static function (array $actions) use ($agreaAction): string {
             </svg>
         </summary>
         <div class="account-dropdown">
-            <a class="<?= trim($agreaIsActive(["profile"])) ?>" href="index.php?action=profile"><span aria-hidden="true">👤</span>My Profile</a>
-            <a class="<?= trim($agreaIsActive(["editProfile"])) ?>" href="index.php?action=editProfile"><span aria-hidden="true">✏️</span>Edit Profile</a>
-            <a class="account-logout" href="index.php?action=logout"><span aria-hidden="true">🚪</span>Log out</a>
+            <a class="<?= trim($agreaIsActive(["profile"])) ?>" href="index.php?action=profile"><span class="acct-icon" aria-hidden="true"><?= agrea_svg_icon("user") ?></span>My Profile</a>
+            <a class="<?= trim($agreaIsActive(["editProfile"])) ?>" href="index.php?action=editProfile"><span class="acct-icon" aria-hidden="true"><?= agrea_svg_icon("pencil") ?></span>Edit Profile</a>
+            <a class="account-logout" href="index.php?action=logout"><span class="acct-icon" aria-hidden="true"><?= agrea_svg_icon("logout") ?></span>Log out</a>
         </div>
     </details>
 </header>
@@ -61,75 +62,75 @@ $agreaIsActive = static function (array $actions) use ($agreaAction): string {
     <nav aria-label="Main navigation">
         <?php if ($agreaRole === "admin"): ?>
             <a class="<?= trim($agreaIsActive(["home"])) ?>" href="index.php?action=home">
-                <span class="nav-emoji" aria-hidden="true">🏠</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("home") ?></span>
                 <span>Dashboard</span>
             </a>
         <?php endif; ?>
         <a class="<?= trim($agreaIsActive(["community", "createPost", "editPost", "deletePost", "toggleLike", "addComment", "deleteComment"])) ?>" href="index.php?action=community">
-            <span class="nav-emoji" aria-hidden="true">👥</span>
+            <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("users") ?></span>
             <span>Community</span>
         </a>
         <a class="<?= trim($agreaIsActive(["plantDoctor", "plantScan", "plantScanSave"])) ?>" href="index.php?action=plantDoctor">
-            <span class="nav-emoji" aria-hidden="true">🌿</span>
+            <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("leaf") ?></span>
             <span>Plant Doctor</span>
         </a>
         <a class="<?= trim($agreaIsActive(["chatbot"])) ?>" href="index.php?action=chatbot">
-            <span class="nav-emoji" aria-hidden="true">🤖</span>
+            <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("sparkles") ?></span>
             <span>Assistant</span>
         </a>
         <a class="<?= trim($agreaIsActive(["equipment", "equipmentSave", "equipmentItem"])) ?>" href="index.php?action=equipment">
-            <span class="nav-emoji" aria-hidden="true">🛠️</span>
+            <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("package") ?></span>
             <span>Equipment</span>
         </a>
         <a class="<?= trim($agreaIsActive(["shop", "productSave", "cart", "cartAdd", "cartUpdate", "checkout", "myOrders", "sellerOrders", "orderStatus"])) ?>" href="index.php?action=shop">
-            <span class="nav-emoji" aria-hidden="true">🛒</span>
+            <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("cart") ?></span>
             <span>Farm Shop</span>
         </a>
         <a class="<?= trim($agreaIsActive(["training"])) ?>" href="index.php?action=training">
-            <span class="nav-emoji" aria-hidden="true">🎓</span>
+            <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("cap") ?></span>
             <span>Farmer Training</span>
         </a>
         <a class="<?= trim($agreaIsActive(["complaints"])) ?>" href="index.php?action=complaints">
-            <span class="nav-emoji" aria-hidden="true">💬</span>
+            <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("message") ?></span>
             <span>My Complaints</span>
         </a>
         <?php if (in_array($agreaRole, ["farmer", "admin"], true)): ?>
             <a class="<?= trim($agreaIsActive(["farms", "farm", "saveFarm", "saveTree"])) ?>" href="index.php?action=farms">
-                <span class="nav-emoji" aria-hidden="true">🌱</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("sprout") ?></span>
                 <span>My Farms</span>
             </a>
         <?php endif; ?>
         <?php if ($agreaRole === "admin"): ?>
             <a class="<?= trim($agreaIsActive(["users", "editUser", "adminUserFarms", "adminSaveFarm", "adminFarmTrees", "adminSaveTrees"])) ?>" href="index.php?action=users">
-                <span class="nav-emoji" aria-hidden="true">👤</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("user") ?></span>
                 <span>Users</span>
             </a>
             <a class="<?= trim($agreaIsActive(["adminCommunity"])) ?>" href="index.php?action=adminCommunity">
-                <span class="nav-emoji" aria-hidden="true">🛡️</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("shield") ?></span>
                 <span>Moderation</span>
             </a>
             <a class="<?= trim($agreaIsActive(["adminComplaints"])) ?>" href="index.php?action=adminComplaints">
-                <span class="nav-emoji" aria-hidden="true">📨</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("mail") ?></span>
                 <span>Complaint Management</span>
             </a>
             <a class="<?= trim($agreaIsActive(["adminTraining"])) ?>" href="index.php?action=adminTraining">
-                <span class="nav-emoji" aria-hidden="true">📚</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("book") ?></span>
                 <span>Training Management</span>
             </a>
             <a class="<?= trim($agreaIsActive(["treeStats"])) ?>" href="index.php?action=treeStats">
-                <span class="nav-emoji" aria-hidden="true">🌳</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("tree") ?></span>
                 <span>Trees Statistics</span>
             </a>
             <a class="<?= trim($agreaIsActive(["adminReports"])) ?>" href="index.php?action=adminReports">
-                <span class="nav-emoji" aria-hidden="true">📊</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("chart") ?></span>
                 <span>Reports</span>
             </a>
             <a class="<?= trim($agreaIsActive(["adminAuditLogs"])) ?>" href="index.php?action=adminAuditLogs">
-                <span class="nav-emoji" aria-hidden="true">🧾</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("receipt") ?></span>
                 <span>Administrator Activity</span>
             </a>
             <a class="<?= trim($agreaIsActive(["platformSettings"])) ?>" href="index.php?action=platformSettings">
-                <span class="nav-emoji" aria-hidden="true">⚙️</span>
+                <span class="nav-icon" aria-hidden="true"><?= agrea_svg_icon("settings") ?></span>
                 <span>Platform Settings</span>
             </a>
         <?php endif; ?>
