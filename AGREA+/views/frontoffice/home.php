@@ -120,6 +120,38 @@ $dashboardMapJson = (string)json_encode(
         </article>
     </section>
 
+    <?php if (!empty($upcomingReminders)): ?>
+        <section class="home-reminders" aria-labelledby="home-reminders-heading">
+            <div class="home-section-heading">
+                <div><p class="home-section-kicker">TREATMENT REMINDERS</p><h2 id="home-reminders-heading">Coming up in the field</h2></div>
+                <a href="index.php?action=plantDoctor">Open Plant Doctor <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="home-reminder-grid">
+                <?php foreach ($upcomingReminders as $reminder):
+                    $overdue = strtotime((string)$reminder["due_at"]) < time();
+                ?>
+                    <article class="home-reminder<?= $overdue ? " is-overdue" : "" ?>">
+                        <span class="home-reminder-date" aria-hidden="true">
+                            <strong><?= date("d", strtotime((string)$reminder["due_at"])) ?></strong>
+                            <small><?= date("M", strtotime((string)$reminder["due_at"])) ?></small>
+                        </span>
+                        <div class="home-reminder-copy">
+                            <strong><?= htmlspecialchars($reminder["title"], ENT_QUOTES, "UTF-8") ?></strong>
+                            <span><?= htmlspecialchars(trim((string)$reminder["crop"]) !== "" ? $reminder["crop"] : "Plant", ENT_QUOTES, "UTF-8") ?><?= trim((string)$reminder["disease"]) !== "" ? " · " . htmlspecialchars($reminder["disease"], ENT_QUOTES, "UTF-8") : "" ?></span>
+                        </div>
+                        <div class="home-reminder-actions">
+                            <a class="home-reminder-open" href="index.php?action=plantDoctor&amp;id=<?= (int)$reminder["scan_id"] ?>">Open</a>
+                            <form method="post" action="index.php?action=plantReminderDone&amp;id=<?= (int)$reminder["reminder_id"] ?>&amp;scan=<?= (int)$reminder["scan_id"] ?>&amp;back=home" novalidate>
+                                <?= csrf_field() ?>
+                                <button class="home-reminder-done" type="submit" aria-label="Mark reminder done" title="Mark done">✓</button>
+                            </form>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+
     <?php if ($user["role"] === "farmer"): ?>
         <section class="home-farm-section" aria-labelledby="home-farms-heading">
             <div class="home-section-heading">

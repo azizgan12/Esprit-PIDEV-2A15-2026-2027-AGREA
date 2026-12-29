@@ -19,11 +19,55 @@
     }
     var input = form.querySelector('input[name="message"]');
     var convField = form.querySelector('input[name="conversation_id"]');
+    var imageField = document.getElementById("agrea-aw-image");
+    var photoNote = document.getElementById("agrea-aw-photo-note");
+    var voiceButton = document.getElementById("agrea-aw-voice");
 
     var conversationId = 0;
     try {
         conversationId = parseInt(window.sessionStorage.getItem("agrea_aw_conv") || "0", 10) || 0;
     } catch (e) {}
+
+    var voiceOn = false;
+    try {
+        voiceOn = window.localStorage.getItem("agrea-voice") === "1";
+    } catch (e) {}
+    var speechLang = "en-US";
+
+    function languageOf(text) {
+        if (/[\u0600-\u06FF]/.test(text)) {
+            return "ar-TN";
+        }
+        if (/\b(le|la|les|des|une|est|pour|avec|bonjour|merci|m[ée]t[ée]o|plante|maladie)\b/i.test(text)) {
+            return "fr-FR";
+        }
+        return "en-US";
+    }
+
+    function syncVoiceUi() {
+        if (!voiceButton) {
+            return;
+        }
+        voiceButton.setAttribute("aria-pressed", voiceOn ? "true" : "false");
+        voiceButton.classList.toggle("is-on", voiceOn);
+    }
+
+    function speak(text, force) {
+        if ((!voiceOn && !force) || !("speechSynthesis" in window)) {
+            return;
+        }
+        try {
+            window.speechSynthesis.cancel();
+            var clean = String(text || "").replace(/\*\*/g, "").replace(/[•●]/g, "").replace(/\s+/g, " ").trim();
+            if (!clean) {
+                return;
+            }
+            var utterance = new SpeechSynthesisUtterance(clean);
+            utterance.lang = force ? languageOf(clean) : speechLang;
+            utterance.rate = 1;
+            window.speechSynthesis.speak(utterance);
+        } catch (e) {}
+    }
 
     function syncConversation() {
         if (convField) {
@@ -68,14 +112,18 @@
             return "";
         }
         return '<div class="bot-feedback">' +
+            '<button type="button" class="bot-fb" data-assistant-speak aria-label="Read this answer out loud" title="Listen">🔊</button>' +
             '<button type="button" class="bot-fb" data-assistant-feedback data-message="' + messageId + '" data-value="1" aria-label="Good answer">👍</button>' +
             '<button type="button" class="bot-fb" data-assistant-feedback data-message="' + messageId + '" data-value="-1" aria-label="Bad answer">👎</button>' +
             "</div>";
     }
 
-    function addBubble(role, text, actions, messageId) {
+    function addBubble(role, text, actions, messageId, imageUrl, speakText) {
         var row = document.createElement("div");
         row.className = "bot-msg " + (role === "user" ? "is-user" : "is-bot");
+        if (role !== "user") {
+            row.setAttribute("data-speak", speakText || text || "");
+        }
         var avatar = document.createElement("span");
         avatar.className = "bot-avatar";
         avatar.setAttribute("aria-hidden", "true");
@@ -83,6 +131,13 @@
         var bubble = document.createElement("div");
         bubble.className = "bot-bubble";
         bubble.innerHTML = format(text) + actionsHtml(actions) + feedbackHtml(messageId);
+        if (imageUrl) {
+            var img = document.createElement("img");
+            img.className = "bot-img";
+            img.src = imageUrl;
+            img.alt = "Photo sent with the question";
+            bubble.insertBefore(img, bubble.firstChild);
+        }
         row.appendChild(avatar);
         row.appendChild(bubble);
         thread.appendChild(row);
@@ -111,16 +166,48 @@
         }
     });
 
+    if (imageField) {
+        imageField.addEventListener("change", function () {
+            var file = imageField.files && imageField.files[0];
+            if (photoNote) {
+                photoNote.hidden = !file;
+                photoNote.textContent = file ? "📎 " + file.name + " ready to send" : "";
+            }
+        });
+    }
+
+    syncVoiceUi();
+    if (voiceButton) {
+        voiceButton.addEventListener("click", function () {
+            voiceOn = !voiceOn;
+            try {
+                window.localStorage.setItem("agrea-voice", voiceOn ? "1" : "0");
+            } catch (e) {}
+            syncVoiceUi();
+            if (voiceOn) {
+                speak("Voice replies are on.", true);
+            } else if ("speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+            }
+        });
+    }
+
     form.addEventListener("submit", function (event) {
         event.preventDefault();
         var text = (input ? input.value : "").trim();
-        if (text === "") {
+        var file = imageField && imageField.files && imageField.files.length ? imageField.files[0] : null;
+        if (text === "" && !file) {
             return;
         }
+        var preview = file && window.URL && window.URL.createObjectURL ? window.URL.createObjectURL(file) : null;
         if (input) {
             input.value = "";
         }
-        addBubble("user", text);
+        if (photoNote) {
+            photoNote.hidden = true;
+            photoNote.textContent = "";
+        }
+        var userBubble = addBubble("user", text || "📷 Photo", [], 0, preview, "");
         var bubble = addBubble("bot", "…");
         bubble.classList.add("is-typing");
 
@@ -138,13 +225,30 @@
         }).then(function (data) {
             bubble.classList.remove("is-typing");
             if (data && data.reply) {
+                speechLang = languageOf(data.reply);
                 bubble.innerHTML = format(data.reply) + actionsHtml(data.actions || []) + feedbackHtml(data.message_id || 0);
+                if (bubble.parentNode) {
+                    bubble.parentNode.setAttribute("data-speak", data.reply);
+                }
                 if (data.conversation_id) {
                     conversationId = data.conversation_id;
                     syncConversation();
                 }
+                if (data.user_image && userBubble) {
+                    var img = userBubble.querySelector(".bot-img");
+                    if (img) {
+                        img.src = data.user_image;
+                    }
+                }
+                if (imageField) {
+                    imageField.value = "";
+                }
+                speak(data.reply);
             } else {
                 bubble.textContent = (data && data.error) || "Sorry, I could not answer that.";
+                if (imageField) {
+                    imageField.value = "";
+                }
             }
             thread.scrollTop = thread.scrollHeight;
         }).catch(function () {
@@ -153,9 +257,19 @@
         });
     });
 
-    /* feedback buttons inside the widget thread */
+    /* feedback + speak buttons inside the widget thread */
     thread.addEventListener("click", function (event) {
-        var button = event.target.closest ? event.target.closest("[data-assistant-feedback]") : null;
+        if (!event.target.closest) {
+            return;
+        }
+        var speakButton = event.target.closest("[data-assistant-speak]");
+        if (speakButton) {
+            event.preventDefault();
+            var row = speakButton.closest(".bot-msg");
+            speak(row ? (row.getAttribute("data-speak") || "") : "", true);
+            return;
+        }
+        var button = event.target.closest("[data-assistant-feedback]");
         if (!button) {
             return;
         }

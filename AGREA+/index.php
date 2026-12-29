@@ -344,15 +344,25 @@ switch ($action) {
         $controller->plantReminderDone();
         break;
 
+    case "plantReminderAdd":
+        require_once "controllers/PlantDoctorController.php";
+        $controller = new PlantDoctorController();
+        $controller->plantReminderAdd();
+        break;
+
     case "chatbot":
     case "chatbotSend":
     case "chatbotReset":
     case "assistantFeedback":
+    case "assistantRename":
+    case "assistantPrint":
         require_once "controllers/AssistantController.php";
         $controller = new AssistantController();
         if ($action === "chatbotSend") $controller->chatbotSend();
         elseif ($action === "chatbotReset") $controller->chatbotReset();
         elseif ($action === "assistantFeedback") $controller->assistantFeedback();
+        elseif ($action === "assistantRename") $controller->assistantRename();
+        elseif ($action === "assistantPrint") $controller->assistantPrint();
         else $controller->chatbot();
         break;
 

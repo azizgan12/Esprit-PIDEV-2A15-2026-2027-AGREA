@@ -272,12 +272,128 @@ return $text;
     {
         $this->requireLogin();
         $id = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
+        $scanId = (int)(filter_input(INPUT_GET, "scan", FILTER_VALIDATE_INT) ?: 0);
+        $back = (string)($_GET["back"] ?? "doctor");
         if ($_SERVER["REQUEST_METHOD"] === "POST" && $id) {
-            $this->pdo->prepare("UPDATE plant_reminders SET sent_at = NOW() WHERE reminder_id = ? AND user_id = ?")
-                ->execute([$id, $_SESSION["user_id"]]);
+            $stmt = $this->pdo->prepare("SELECT reminder_id, scan_id, sent_at FROM plant_reminders WHERE reminder_id = ? AND user_id = ?");
+            $stmt->execute([$id, $_SESSION["user_id"]]);
+            $row = $stmt->fetch();
+            if ($row) {
+                $scanId = (int)$row["scan_id"];
+                if (!empty($row["sent_at"])) {
+                    $this->pdo->prepare("UPDATE plant_reminders SET sent_at = NULL WHERE reminder_id = ? AND user_id = ?")
+                        ->execute([$id, $_SESSION["user_id"]]);
+                } else {
+                    $this->pdo->prepare("UPDATE plant_reminders SET sent_at = NOW() WHERE reminder_id = ? AND user_id = ?")
+                        ->execute([$id, $_SESSION["user_id"]]);
+                }
+            }
         }
-        header("Location: index.php?action=plantDoctor");
+        if ($back === "home") {
+            header("Location: index.php?action=home");
+            exit;
+        }
+        header("Location: index.php?action=plantDoctor" . ($scanId ? "&id=" . $scanId : ""));
         exit;
+    }
+
+    // A reminder the farmer dates themselves (date + optional title and note).
+    public function plantReminderAdd()
+    {
+        $this->requireLogin();
+        if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+            header("Location: index.php?action=plantDoctor");
+            exit;
+        }
+        $scanId = (int)($_POST["scan_id"] ?? 0);
+        $scan = $scanId ? $this->findOwnedScan($scanId) : false;
+        if (!$scan) {
+            http_response_code(404);
+            echo "Scan not found.";
+            return;
+        }
+        $dueDate = trim((string)($_POST["due_date"] ?? ""));
+        $due = DateTime::createFromFormat("Y-m-d", $dueDate);
+        $today = new DateTime("today");
+        $limit = (new DateTime("today"))->modify("+2 years");
+        if (!$due || $due->format("Y-m-d") !== $dueDate || $due < $today || $due > $limit) {
+            $_SESSION["pd_flash"] = ["type" => "error", "text" => "Choose a valid date between today and two years from now."];
+            header("Location: index.php?action=plantDoctor&id=" . $scanId);
+            exit;
+        }
+        $title = trim((string)($_POST["title"] ?? ""));
+        $body = trim((string)($_POST["body"] ?? ""));
+        if ($title === "") {
+            $title = "Field reminder";
+        }
+        if ($body === "") {
+            $body = "Check on the " . ((string)($scan["crop"] ?? "") !== "" ? (string)$scan["crop"] : "plant") . " and note what changed.";
+        }
+        $this->pdo->prepare("
+            INSERT INTO plant_reminders (scan_id, user_id, due_at, title, body)
+            VALUES (?, ?, ?, ?, ?)
+        ")->execute([$scanId, $_SESSION["user_id"], $due->format("Y-m-d") . " 09:00:00", mb_substr($title, 0, 120), mb_substr($body, 0, 240)]);
+        $_SESSION["pd_flash"] = ["type" => "success", "text" => "Reminder saved for " . $due->format("d M Y") . "."];
+        header("Location: index.php?action=plantDoctor&id=" . $scanId);
+        exit;
+    }
+
+    // Products from the farm shop that fit the crop or the problem in this scan.
+    private function shopSuggestions(array $scan): array
+    {
+        $ignore = ["the", "and", "with", "from", "plant", "plants", "healthy", "fungal", "bacterial", "viral", "pest", "deficiency", "infestation", "spot", "spots", "leaf", "leaves", "any", "late", "early", "root", "rot", "fruit", "fruits"];
+        $keywords = [];
+        $crop = (string)($scan["crop"] ?? "");
+        foreach (preg_split("/[,;\/]+/", $crop) ?: [] as $part) {
+            $part = mb_strtolower(trim($part));
+            if (mb_strlen($part) >= 3 && !in_array($part, $ignore, true)) {
+                $keywords[] = $part;
+            }
+        }
+        $disease = (string)($scan["disease"] ?? "");
+        foreach (preg_split("/[^a-z]+/i", mb_strtolower($disease)) ?: [] as $word) {
+            $word = trim($word);
+            if (strlen($word) >= 4 && !in_array($word, $ignore, true)) {
+                $keywords[] = $word;
+            }
+        }
+        $keywords = array_values(array_unique($keywords));
+        try {
+            if ($keywords) {
+                $clauses = [];
+                $params = [];
+                foreach (array_slice($keywords, 0, 6) as $keyword) {
+                    $clauses[] = "(LOWER(name) LIKE ? OR LOWER(description) LIKE ? OR LOWER(category) LIKE ?)";
+                    $like = "%" . $keyword . "%";
+                    $params[] = $like;
+                    $params[] = $like;
+                    $params[] = $like;
+                }
+                $stmt = $this->pdo->prepare("
+                    SELECT product_id, seller_id, name, category, description, price, unit, stock, image_path
+                    FROM commerce_products
+                    WHERE is_active = 1 AND stock > 0 AND (" . implode(" OR ", $clauses) . ")
+                    ORDER BY product_id DESC
+                    LIMIT 4
+                ");
+                $stmt->execute($params);
+                $rows = $stmt->fetchAll();
+                if ($rows) {
+                    return $rows;
+                }
+            }
+            $stmt = $this->pdo->query("
+                SELECT product_id, seller_id, name, category, description, price, unit, stock, image_path
+                FROM commerce_products
+                WHERE is_active = 1 AND stock > 0
+                ORDER BY product_id DESC
+                LIMIT 3
+            ");
+            return $stmt->fetchAll();
+        } catch (Throwable $error) {
+            error_log("AGREA shop suggestions: " . $error->getMessage());
+            return [];
+        }
     }
 
     public function plantLibrary()
@@ -331,6 +447,7 @@ return $text;
 
         $messages = $active ? $this->messagesOf((int)$active["scan_id"]) : [];
         $reminders = $active ? $this->remindersOf((int)$active["scan_id"]) : [];
+        $shopSuggestions = $active ? $this->shopSuggestions($active) : [];
 
         $dueStmt = $this->pdo->prepare("
             SELECT r.*, s.crop, s.disease
@@ -547,6 +664,7 @@ return $text;
         $flash = $_SESSION["pd_flash"] ?? null;
         unset($_SESSION["pd_flash"]);
         $reminders = $this->remindersOf((int)$scan["scan_id"]);
+        $shopSuggestions = $this->shopSuggestions($scan);
         require __DIR__ . "/../views/plantdoctor/show.php";
     }
 

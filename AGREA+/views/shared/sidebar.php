@@ -153,12 +153,18 @@ $agreaIsActive = static function (array $actions) use ($agreaAction): string {
         <div class="agrea-aw-thread" id="agrea-aw-thread">
             <p class="form-hint">Ask about plants, the weather, equipment or the shop.</p>
         </div>
-        <form class="agrea-aw-form" id="agrea-aw-form">
+        <form class="agrea-aw-form" id="agrea-aw-form" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
             <input type="hidden" name="conversation_id" value="0">
+            <label class="agrea-aw-attach" title="Send a photo of a plant" for="agrea-aw-image">
+                <span aria-hidden="true">📷</span>
+                <input type="file" id="agrea-aw-image" name="image" accept="image/jpeg,image/png,image/webp" hidden>
+            </label>
             <input type="text" name="message" maxlength="1000" placeholder="Ask something…" aria-label="Ask the assistant" autocomplete="off">
+            <button type="button" class="agrea-aw-voice" id="agrea-aw-voice" aria-pressed="false" aria-label="Read answers out loud" title="Read answers out loud">🔊</button>
             <button type="submit" aria-label="Send">➤</button>
         </form>
+        <p class="agrea-aw-note" id="agrea-aw-photo-note" hidden></p>
     </section>
 </div>
 <script src="assets/js/assistant-widget.js?v=<?= filemtime(__DIR__ . "/../../assets/js/assistant-widget.js") ?>" defer></script>

@@ -127,7 +127,7 @@ $chipClass = $isDone
                 </form>
             </div>
 
-            <?php if (!empty($reminders)): ?>
+<?php if (!empty($reminders)): ?>
                 <div class="pd-sched pd-sched-detail">
                     <div class="pd-sched-head">
                         <strong>Treatment schedule</strong>
@@ -138,11 +138,43 @@ $chipClass = $isDone
                             <li class="<?= $reminder["sent_at"] ? "is-done" : "" ?>">
                                 <time datetime="<?= htmlspecialchars($reminder["due_at"], ENT_QUOTES, "UTF-8") ?>"><?= htmlspecialchars(date("d M Y", strtotime($reminder["due_at"])), ENT_QUOTES, "UTF-8") ?></time>
                                 <span><strong><?= htmlspecialchars($reminder["title"], ENT_QUOTES, "UTF-8") ?></strong> — <?= htmlspecialchars($reminder["body"], ENT_QUOTES, "UTF-8") ?></span>
+                                <form class="pd-sched-done" method="post" action="index.php?action=plantReminderDone&amp;id=<?= (int)$reminder["reminder_id"] ?>&amp;scan=<?= (int)$scan["scan_id"] ?>" novalidate>
+                                    <?= csrf_field() ?>
+                                    <button class="pd-rdone<?= $reminder["sent_at"] ? " is-done" : "" ?>" type="submit"><?= $reminder["sent_at"] ? "Undo" : "Done" ?></button>
+                                </form>
                             </li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
             <?php endif; ?>
+
+            <?php if (!empty($shopSuggestions)): ?>
+                <section class="pd-shop" aria-labelledby="pd-shop-title">
+                    <div class="pd-shop-head">
+                        <div><p class="pd-shop-kicker">Farm shop</p><h2 id="pd-shop-title">Products related to this plant</h2></div>
+                        <a href="index.php?action=shop">Open the shop</a>
+                    </div>
+                    <div class="pd-shop-grid">
+                        <?php foreach ($shopSuggestions as $product): ?>
+                            <article class="pd-shop-card">
+                                <?php if (!empty($product["image_path"]) && is_file(__DIR__ . "/../../" . $product["image_path"])): ?>
+                                    <img src="<?= htmlspecialchars($product["image_path"], ENT_QUOTES, "UTF-8") ?>" alt="<?= htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8") ?>" loading="lazy">
+                                <?php endif; ?>
+                                <span class="pd-shop-cat"><?= htmlspecialchars($product["category"], ENT_QUOTES, "UTF-8") ?></span>
+                                <strong><?= htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8") ?></strong>
+                                <span class="pd-shop-price"><?= htmlspecialchars(number_format((float)$product["price"], 2, ".", " "), ENT_QUOTES, "UTF-8") ?> TND / <?= htmlspecialchars($product["unit"], ENT_QUOTES, "UTF-8") ?></span>
+                                <form method="post" action="index.php?action=cartAdd" novalidate>
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="product_id" value="<?= (int)$product["product_id"] ?>">
+                                    <input type="hidden" name="quantity" value="1">
+                                    <button class="pd-shop-add" type="submit">Add to cart</button>
+                                </form>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+            <?php endif; ?>
+
         </section>
     </div>
 </main>

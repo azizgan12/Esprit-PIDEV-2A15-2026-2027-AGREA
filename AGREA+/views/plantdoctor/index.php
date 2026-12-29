@@ -245,20 +245,68 @@ $activeSeverity = (string)($active["severity"] ?? "");
                 <?php endif; ?>
             <?php endif; ?>
 
-            <?php if ($active && !empty($reminders)): ?>
+<?php if ($active): ?>
                 <div class="pd-sched">
                     <div class="pd-sched-head">
                         <strong>Treatment schedule</strong>
                         <a href="index.php?action=plantScanPrint&amp;id=<?= (int)$active["scan_id"] ?>" target="_blank" rel="noopener">Export PDF</a>
                     </div>
-                    <ul class="pd-sched-list">
-                        <?php foreach ($reminders as $reminder): ?>
-                            <li class="<?= $reminder["sent_at"] ? "is-done" : "" ?>">
-                                <time datetime="<?= htmlspecialchars($reminder["due_at"], ENT_QUOTES, "UTF-8") ?>"><?= htmlspecialchars(date("d M Y", strtotime($reminder["due_at"])), ENT_QUOTES, "UTF-8") ?></time>
-                                <span><strong><?= htmlspecialchars($reminder["title"], ENT_QUOTES, "UTF-8") ?></strong> — <?= htmlspecialchars($reminder["body"], ENT_QUOTES, "UTF-8") ?></span>
-                            </li>
+                    <?php if (!empty($reminders)): ?>
+                        <ul class="pd-sched-list">
+                            <?php foreach ($reminders as $reminder): ?>
+                                <li class="<?= $reminder["sent_at"] ? "is-done" : "" ?>">
+                                    <time datetime="<?= htmlspecialchars($reminder["due_at"], ENT_QUOTES, "UTF-8") ?>"><?= htmlspecialchars(date("d M Y", strtotime($reminder["due_at"])), ENT_QUOTES, "UTF-8") ?></time>
+                                    <span><strong><?= htmlspecialchars($reminder["title"], ENT_QUOTES, "UTF-8") ?></strong> — <?= htmlspecialchars($reminder["body"], ENT_QUOTES, "UTF-8") ?></span>
+                                    <form class="pd-sched-done" method="post" action="index.php?action=plantReminderDone&amp;id=<?= (int)$reminder["reminder_id"] ?>&amp;scan=<?= (int)$active["scan_id"] ?>" novalidate>
+                                        <?= csrf_field() ?>
+                                        <button class="pd-rdone<?= $reminder["sent_at"] ? " is-done" : "" ?>" type="submit"><?= $reminder["sent_at"] ? "Undo" : "Done" ?></button>
+                                    </form>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php else: ?>
+                        <p class="pd-sched-empty form-hint">No reminder yet — pick a date below to add your own.</p>
+                    <?php endif; ?>
+
+            <?php if ($active && !empty($shopSuggestions)): ?>
+                <section class="pd-shop" aria-labelledby="pd-shop-title">
+                    <div class="pd-shop-head">
+                        <div>
+                            <p class="pd-shop-kicker">Farm shop</p>
+                            <h2 id="pd-shop-title">Products related to this plant</h2>
+                        </div>
+                        <a href="index.php?action=shop">Open the shop</a>
+                    </div>
+                    <div class="pd-shop-grid">
+                        <?php foreach ($shopSuggestions as $product): ?>
+                            <article class="pd-shop-card">
+                                <?php if (!empty($product["image_path"]) && is_file(__DIR__ . "/../../" . $product["image_path"])): ?>
+                                    <img src="<?= htmlspecialchars($product["image_path"], ENT_QUOTES, "UTF-8") ?>" alt="<?= htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8") ?>" loading="lazy">
+                                <?php endif; ?>
+                                <span class="pd-shop-cat"><?= htmlspecialchars($product["category"], ENT_QUOTES, "UTF-8") ?></span>
+                                <strong><?= htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8") ?></strong>
+                                <span class="pd-shop-price"><?= htmlspecialchars(number_format((float)$product["price"], 2, ".", " "), ENT_QUOTES, "UTF-8") ?> TND / <?= htmlspecialchars($product["unit"], ENT_QUOTES, "UTF-8") ?></span>
+                                <form method="post" action="index.php?action=cartAdd" novalidate>
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="product_id" value="<?= (int)$product["product_id"] ?>">
+                                    <input type="hidden" name="quantity" value="1">
+                                    <button class="pd-shop-add" type="submit">Add to cart</button>
+                                </form>
+                            </article>
                         <?php endforeach; ?>
-                    </ul>
+                    </div>
+                </section>
+            <?php endif; ?>
+
+                    <form class="pd-rem-add" method="post" action="index.php?action=plantReminderAdd" novalidate>
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="scan_id" value="<?= (int)$active["scan_id"] ?>">
+                        <label for="pd-rem-date">Add a reminder</label>
+                        <input id="pd-rem-date" type="date" name="due_date" required min="<?= date("Y-m-d") ?>" max="<?= date("Y-m-d", strtotime("+2 years")) ?>" value="<?= date("Y-m-d", strtotime("+7 days")) ?>">
+                        <input type="text" name="title" maxlength="120" placeholder="Title (optional)">
+                        <input type="text" name="body" maxlength="240" placeholder="Note (optional)">
+                        <button type="submit">Add reminder</button>
+                    </form>
                 </div>
             <?php endif; ?>
 

@@ -1419,6 +1419,24 @@ public function home()
         }
     }
 
+    $upcomingReminders = [];
+    try {
+        if ($this->pdo->query("SHOW TABLES LIKE 'plant_reminders'")->fetchColumn()) {
+            $remStmt = $this->pdo->prepare("
+                SELECT r.reminder_id, r.scan_id, r.due_at, r.title, r.body, s.crop, s.disease
+                FROM plant_reminders r
+                JOIN plant_scans s ON s.scan_id = r.scan_id
+                WHERE r.user_id = ? AND r.sent_at IS NULL
+                ORDER BY r.due_at ASC
+                LIMIT 4
+            ");
+            $remStmt->execute([(int)$user["user_id"]]);
+            $upcomingReminders = $remStmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+    } catch (Throwable $error) {
+        $upcomingReminders = [];
+    }
+
     if ($user["role"] === "admin") {
         $counts = $this->pdo->query(
             "SELECT COUNT(*) AS total,

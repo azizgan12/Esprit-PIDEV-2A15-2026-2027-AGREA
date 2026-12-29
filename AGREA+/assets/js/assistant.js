@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AGREA — Assistant: multi-conversation chat, voice, feedback, action buttons
+   AGREA — Assistant: multi-conversation chat, voice, photos, feedback, actions
    ========================================================================== */
 (function () {
     "use strict";
@@ -12,12 +12,17 @@
     var toggle = document.getElementById("bot-voice-toggle");
     var conversationField = document.getElementById("bot-conversation");
     var shell = document.querySelector(".bot-shell");
+    var photo = document.getElementById("bot-photo");
+    var photoName = document.getElementById("bot-photo-name");
 
     if (!form || !input || !thread) {
         return;
     }
 
     var voiceOn = false;
+    try {
+        voiceOn = window.localStorage.getItem("agrea-voice") === "1";
+    } catch (e) {}
     var localeMap = { en: "en-US", fr: "fr-FR", ar: "ar-TN" };
     var speechLang = localeMap[(window.AGREA_LOCALE || "en").slice(0, 2)] || "en-US";
 
@@ -65,16 +70,20 @@
             return "";
         }
         return '<div class="bot-feedback">' +
+            '<button type="button" class="bot-fb" data-assistant-speak aria-label="Read this answer out loud" title="Listen">🔊</button>' +
             '<button type="button" class="bot-fb" data-assistant-feedback data-message="' + messageId + '" data-value="1" aria-label="Good answer">👍</button>' +
             '<button type="button" class="bot-fb" data-assistant-feedback data-message="' + messageId + '" data-value="-1" aria-label="Bad answer">👎</button>' +
             "</div>";
     }
 
-    function addBubble(role, text, actions, messageId) {
+    function addBubble(role, text, actions, messageId, imageUrl, speakText) {
         var row = document.createElement("div");
         row.className = "bot-msg " + (role === "user" ? "is-user" : "is-bot");
         if (messageId) {
             row.setAttribute("data-message-id", messageId);
+        }
+        if (role !== "user") {
+            row.setAttribute("data-speak", speakText || text || "");
         }
         var avatar = document.createElement("span");
         avatar.className = "bot-avatar";
@@ -83,6 +92,13 @@
         var bubble = document.createElement("div");
         bubble.className = "bot-bubble";
         bubble.innerHTML = format(text) + actionsHtml(actions) + feedbackHtml(messageId);
+        if (imageUrl) {
+            var img = document.createElement("img");
+            img.className = "bot-img";
+            img.src = imageUrl;
+            img.alt = "Photo sent with the question";
+            bubble.insertBefore(img, bubble.firstChild);
+        }
         row.appendChild(avatar);
         row.appendChild(bubble);
         thread.appendChild(row);
@@ -90,14 +106,27 @@
         return bubble;
     }
 
-    function speak(text) {
-        if (!voiceOn || !("speechSynthesis" in window)) {
+    function setVoiceUi() {
+        if (!toggle) {
+            return;
+        }
+        toggle.setAttribute("aria-pressed", voiceOn ? "true" : "false");
+        toggle.classList.toggle("is-on", voiceOn);
+        toggle.textContent = voiceOn ? "Voice replies: on" : "Voice replies: off";
+    }
+
+    function speak(text, force) {
+        if ((!voiceOn && !force) || !("speechSynthesis" in window)) {
             return;
         }
         try {
             window.speechSynthesis.cancel();
-            var utterance = new SpeechSynthesisUtterance(String(text).replace(/\*\*/g, ""));
-            utterance.lang = speechLang;
+            var clean = String(text || "").replace(/\*\*/g, "").replace(/[•●]/g, "").replace(/\s+/g, " ").trim();
+            if (!clean) {
+                return;
+            }
+            var utterance = new SpeechSynthesisUtterance(clean);
+            utterance.lang = force ? languageOf(clean) : speechLang;
             utterance.rate = 1;
             window.speechSynthesis.speak(utterance);
         } catch (e) {}
@@ -122,11 +151,20 @@
 
     function send(text) {
         text = (text || "").trim();
-        if (text === "") {
+        var file = null;
+        if (photo && photo.files && photo.files.length) {
+            file = photo.files[0];
+        }
+        if (text === "" && !file) {
             return;
         }
-        addBubble("user", text);
+        var preview = file && window.URL && window.URL.createObjectURL ? window.URL.createObjectURL(file) : null;
+        var userBubble = addBubble("user", text || "📷 Photo", [], 0, preview, "");
         input.value = "";
+        if (photoName) {
+            photoName.hidden = true;
+            photoName.textContent = "";
+        }
         var bubble = addBubble("bot", "…");
         bubble.classList.add("is-typing");
 
@@ -145,12 +183,27 @@
             if (data && data.reply) {
                 speechLang = localeMap[(data.lang || "en")] || languageOf(data.reply);
                 bubble.innerHTML = format(data.reply) + actionsHtml(data.actions || []) + feedbackHtml(data.message_id || 0);
+                if (bubble.parentNode) {
+                    bubble.parentNode.setAttribute("data-speak", data.reply);
+                }
                 if (data.conversation_id) {
                     setConversation(data.conversation_id);
+                }
+                if (data.user_image && userBubble) {
+                    var img = userBubble.querySelector(".bot-img");
+                    if (img) {
+                        img.src = data.user_image;
+                    }
+                }
+                if (photo) {
+                    photo.value = "";
                 }
                 speak(data.reply);
             } else {
                 bubble.textContent = (data && data.error) || "Sorry, I could not answer that.";
+                if (photo) {
+                    photo.value = "";
+                }
             }
             thread.scrollTop = thread.scrollHeight;
         }).catch(function () {
@@ -170,16 +223,32 @@
         });
     });
 
+    if (photo) {
+        photo.addEventListener("change", function () {
+            var file = photo.files && photo.files[0];
+            if (photoName) {
+                photoName.hidden = !file;
+                photoName.textContent = file ? "📎 " + file.name : "";
+            }
+            if (file && hint) {
+                hint.textContent = "Photo ready — add a note or press Send. It will be analysed like a Plant Doctor photo.";
+            }
+        });
+    }
+
+    setVoiceUi();
     if (toggle) {
         toggle.addEventListener("click", function () {
             voiceOn = !voiceOn;
-            toggle.setAttribute("aria-pressed", voiceOn ? "true" : "false");
-            toggle.textContent = voiceOn ? "Voice replies: on" : "Voice replies: off";
+            try {
+                window.localStorage.setItem("agrea-voice", voiceOn ? "1" : "0");
+            } catch (e) {}
+            setVoiceUi();
             if (voiceOn) {
                 if (!("speechSynthesis" in window)) {
                     hint.textContent = "This browser cannot speak. Voice replies are unavailable.";
                 } else {
-                    speak("Voice replies are on.");
+                    speak("Voice replies are on.", true);
                 }
             } else if ("speechSynthesis" in window) {
                 window.speechSynthesis.cancel();
@@ -234,6 +303,90 @@
         });
     }
 
+    /* conversations: search + rename */
+    var list = document.getElementById("bot-conv-list");
+    var empty = document.getElementById("bot-conv-empty");
+    var search = document.getElementById("bot-conv-search");
+    if (search && list) {
+        search.addEventListener("input", function () {
+            var q = search.value.trim().toLowerCase();
+            var shown = 0;
+            Array.prototype.forEach.call(list.children, function (li) {
+                var title = (li.getAttribute("data-conv-title") || li.textContent || "").toLowerCase();
+                var match = q === "" || title.indexOf(q) !== -1;
+                li.hidden = !match;
+                if (match) {
+                    shown++;
+                }
+            });
+            if (empty) {
+                empty.hidden = shown !== 0;
+            }
+        });
+    }
+    if (list) {
+        list.addEventListener("click", function (event) {
+            var button = event.target.closest ? event.target.closest("[data-rename-id]") : null;
+            if (!button) {
+                return;
+            }
+            event.preventDefault();
+            var current = button.getAttribute("data-rename-title") || "";
+            var title = window.prompt("Rename this conversation", current);
+            if (title === null) {
+                return;
+            }
+            title = title.trim();
+            if (title === "") {
+                return;
+            }
+            var body = new URLSearchParams();
+            body.set("conversation_id", button.getAttribute("data-rename-id"));
+            body.set("title", title);
+            body.set("csrf_token", csrf());
+            fetch("index.php?action=assistantRename", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "fetch" },
+                body: body
+            }).then(function (response) {
+                return response.json();
+            }).then(function (data) {
+                if (!data || !data.ok) {
+                    return;
+                }
+                var li = button.closest("li");
+                if (li) {
+                    li.setAttribute("data-conv-title", data.title);
+                    var strong = li.querySelector(".bot-conv-title");
+                    if (strong) {
+                        strong.textContent = data.title.length > 46 ? data.title.slice(0, 45) + "…" : data.title;
+                    }
+                }
+                button.setAttribute("data-rename-title", data.title);
+            }).catch(function () {});
+        });
+    }
+
+    /* speak buttons */
+    document.addEventListener("click", function (event) {
+        if (!event.target.closest) {
+            return;
+        }
+        var speakButton = event.target.closest("[data-assistant-speak]");
+        if (!speakButton) {
+            return;
+        }
+        event.preventDefault();
+        var row = speakButton.closest(".bot-msg");
+        var text = row ? (row.getAttribute("data-speak") || "") : "";
+        if (!text) {
+            var bubble = speakButton.closest(".bot-bubble");
+            text = bubble ? bubble.textContent : "";
+        }
+        speak(text, true);
+    });
+
     /* feedback 👍 / 👎 */
     document.addEventListener("click", function (event) {
         if (!event.target.closest) {
@@ -265,4 +418,15 @@
             });
         }).catch(function () {});
     });
+
+    /* read the last answer out loud when the page opens and voice replies are on */
+    if (voiceOn && thread) {
+        var bots = thread.querySelectorAll(".bot-msg.is-bot[data-speak]");
+        if (bots.length) {
+            var last = bots[bots.length - 1].getAttribute("data-speak");
+            if (last) {
+                window.setTimeout(function () { speak(last); }, 250);
+            }
+        }
+    }
 })();
