@@ -15,6 +15,7 @@ $available = (int)$item["available"] === 1;
     <link rel="stylesheet" href="assets/css/apple.css?v=<?= filemtime(__DIR__ . "/../../assets/css/apple.css") ?>">
 </head>
 <body class="agr-botanical">
+<?php require_once __DIR__ . "/../../config/icons.php"; ?>
 <?php require __DIR__ . "/../shared/sidebar.php"; ?>
 <main class="admin-container">
     <?php if (!empty($notifyFlash)): ?><p class="agr-notify-flash" role="status"><?= htmlspecialchars($notifyFlash, ENT_QUOTES, "UTF-8") ?></p><?php endif; ?>
@@ -70,14 +71,19 @@ $available = (int)$item["available"] === 1;
                 </div>
             <?php endif; ?>
 
+            <?php $canMessage = (int)$item["user_id"] !== (int)$_SESSION["user_id"]; ?>
             <div class="pd-actions">
                 <?php if ($isOwner): ?>
+                    <a class="pd-btn-ghost" href="index.php?action=equipmentInbox">✉ Messages<?= !empty($unreadMessages) ? " · " . (int)$unreadMessages : "" ?></a>
                     <a class="primary-action" href="index.php?action=equipmentSave&amp;id=<?= (int)$item["equipment_id"] ?>">Edit</a>
                     <form class="inline-form" method="post" action="index.php?action=equipmentDelete&amp;id=<?= (int)$item["equipment_id"] ?>"
                           onsubmit="return confirm('Remove this equipment from the catalogue?')" novalidate>
                         <?= csrf_field() ?>
                         <button class="text-danger" type="submit">Delete</button>
                     </form>
+                <?php endif; ?>
+                <?php if ($canMessage): ?>
+                    <a class="primary-action" href="index.php?action=equipmentMessage&amp;id=<?= (int)$item["equipment_id"] ?>"><?= agrea_svg_icon("message") ?> Message the owner</a>
                 <?php endif; ?>
                 <?php if (!$isOwner): ?>
                     <form class="agr-watch-form" method="post" action="index.php?action=watchItem">
@@ -87,9 +93,6 @@ $available = (int)$item["available"] === 1;
                         <input type="hidden" name="back" value="index.php?action=equipmentItem&amp;id=<?= (int)$item["equipment_id"] ?>">
                         <button class="agr-watch-btn<?= !empty($watching) ? " is-on" : "" ?>" type="submit"><?= !empty($watching) ? "You will be notified" : "Notify me when available" ?></button>
                     </form>
-                <?php endif; ?>
-                <?php if (!$isOwner): ?>
-                    <a class="primary-action" href="index.php?action=equipmentMessage&amp;id=<?= (int)$item["equipment_id"] ?>">✉ Message the owner</a>
                 <?php endif; ?>
                 <a href="index.php?action=equipmentInbox">Messages</a>
                 <a href="mailto:<?= htmlspecialchars($item["owner_mail"], ENT_QUOTES, "UTF-8") ?>">Contact the owner</a>

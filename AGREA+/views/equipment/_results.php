@@ -3,6 +3,7 @@
  * Equipment results (count + grid + pagination). Loaded directly by index.php
  * and re-served alone when the filters are refreshed with ?partial=1.
  */
+require_once __DIR__ . "/../../config/icons.php";
 ?>
 <p class="eq-count">
     <?= $pager->total ?> item<?= $pager->total === 1 ? "" : "s" ?>
@@ -47,6 +48,11 @@
                         <?php endif; ?>
                     </div>
                     <p class="eq-owner">by <?= htmlspecialchars($item["owner_name"], ENT_QUOTES, "UTF-8") ?><?php $ownerBadge = EquipmentController::ownerBadge($item); if ($ownerBadge !== ""): ?> <span class="eq-owner-badge"><?= htmlspecialchars($ownerBadge, ENT_QUOTES, "UTF-8") ?></span><?php endif; ?><?= !empty($item["location"]) ? " · " . htmlspecialchars($item["location"], ENT_QUOTES, "UTF-8") : "" ?></p>
+                    <?php if (!$isOwner): ?>
+                        <a class="eq-msg-link" href="index.php?action=equipmentMessage&amp;id=<?= (int)$item["equipment_id"] ?>">
+                            <?= agrea_svg_icon("message", "eq-msg-icon") ?> Message the owner
+                        </a>
+                    <?php endif; ?>
                 </div>
             </article>
         <?php endforeach; ?>

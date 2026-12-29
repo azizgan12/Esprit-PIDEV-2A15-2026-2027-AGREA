@@ -4627,3 +4627,18 @@ html[data-theme="dark"] .bot-conv-open strong { color: #BFE9CB; }
 }
 .com-community-icon .cm-icon { width: 18px; height: 18px; display: block; }
 .com-community.is-active .com-community-icon { color: var(--forest); }
+
+
+/* equipment catalogue: message link on cards */
+.eq-msg-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--green);
+    text-decoration: none;
+}
+.eq-msg-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.eq-msg-icon { width: 15px; height: 15px; display: block; }

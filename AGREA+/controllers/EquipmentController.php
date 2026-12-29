@@ -474,6 +474,14 @@ class EquipmentController
                 $with = 0;
             }
         }
+        if ($isOwner && $with === 0) {
+            header("Location: index.php?action=equipmentInbox");
+            exit;
+        }
+        if (!$isOwner && !$other) {
+            header("Location: index.php?action=equipmentItem&id=" . (int)$equipmentId);
+            exit;
+        }
         if ($with > 0) {
             $stmt = $this->pdo->prepare("
                 SELECT sender_id, recipient_id, content, created_at
@@ -591,6 +599,15 @@ class EquipmentController
 
         $isOwner = (int)$item["user_id"] === (int)$_SESSION["user_id"]
             || ($_SESSION["role"] ?? "") === "admin";
+
+        $unreadMessages = 0;
+        try {
+            $unreadStmt = $this->pdo->prepare("SELECT COUNT(*) FROM equipment_messages WHERE recipient_id = ? AND read_at IS NULL");
+            $unreadStmt->execute([(int)$_SESSION["user_id"]]);
+            $unreadMessages = (int)$unreadStmt->fetchColumn();
+        } catch (Throwable $error) {
+            $unreadMessages = 0;
+        }
 
         require __DIR__ . "/../views/equipment/show.php";
     }
