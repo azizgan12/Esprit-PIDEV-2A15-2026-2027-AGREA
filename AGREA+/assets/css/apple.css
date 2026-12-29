@@ -1589,3 +1589,101 @@ html[data-theme="dark"] .home-reminder-done:hover { background: var(--green); bo
 @media (max-width: 720px) {
     .pd-sched-list li { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------- dark polish v2: richer surfaces like the auth pages */
+html[data-theme="dark"] {
+    --surface-1: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --hairline: rgba(255, 255, 255, .09);
+}
+/* the light hard-coded borders on app cards (#dbdbdb) */
+html[data-theme="dark"] body:has(.app-sidebar) :is(.farm-card, .dashboard-card, .eq-card, .admin-stat-card, .users-table-container, .dashboard-section) {
+    border-color: #2c2c2e;
+    background-color: #1c1c1e;
+}
+/* soft top highlight on the main cards (Apple-like depth) */
+html[data-theme="dark"] :is(
+    .rd-card, .post-card, .farm-card, .dashboard-card, .eq-card, .pd-card, .pd-lib-card, .pay-card, .pay-tile,
+    .users-table-container, .dashboard-section, .prof-card, .training-card, .complaint-card, .tree-type-card,
+    .pd-shell, .rd-composer, .eq-inbox li a, .eq-chat-thread, .home-tool-card, .home-farm-stats > div,
+    .home-atlas-layout, .home-reminder, .home-season-card, .home-weather-card, .admin-stat-card
+) {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .032), rgba(255, 255, 255, 0) 55%);
+    border-color: rgba(255, 255, 255, .09);
+}
+/* home toolkit: icons, border, links */
+html[data-theme="dark"] .home-tool-card { border-color: #2c2c2e !important; }
+html[data-theme="dark"] .home-tool-card:hover { border-color: #3f6a4d !important; box-shadow: 0 12px 26px rgba(0, 0, 0, .35) !important; }
+html[data-theme="dark"] .home-tool-card .dashboard-card-icon { background: rgba(94, 210, 115, .14); color: #8fe6a5; }
+html[data-theme="dark"] .home-tool-card:hover .dashboard-card-icon { background: var(--green); color: #fff; }
+html[data-theme="dark"] .home-tool-card .dashboard-card-link { color: #6fdd86; }
+html[data-theme="dark"] .home-tool-card .dashboard-card-description { color: #b4b4b9; }
+html[data-theme="dark"] .home-tool-number { color: #8a8a8e; }
+html[data-theme="dark"] .dashboard-card-link { color: #6fdd86; }
+html[data-theme="dark"] .dashboard-card-icon { background: rgba(94, 210, 115, .12); color: #8fe6a5; }
+html[data-theme="dark"] .dashboard-card-coming-soon { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .04); }
+html[data-theme="dark"] .dashboard-card-status { background: rgba(255, 255, 255, .08); color: #b4b4b9; }
+
+/* plant doctor: lift the shell, flatten the inner boxes, outline the Done pills */
+html[data-theme="dark"] .pd-shell {
+    background-color: #17181a;
+    background-image: linear-gradient(170deg, #202324 0%, #18191b 55%, #151617 100%);
+    border-color: rgba(255, 255, 255, .10);
+}
+html[data-theme="dark"] .pd-panel { background: transparent; border-color: transparent; box-shadow: none; }
+html[data-theme="dark"] .pd-sched { background: rgba(255, 255, 255, .035); border-color: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .pd-shop { background: rgba(47, 158, 87, .10); border-color: rgba(94, 210, 115, .22); }
+html[data-theme="dark"] .pd-shop-card { background: rgba(255, 255, 255, .055); border-color: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .pd-rdone { background: transparent; border-color: rgba(255, 255, 255, .22); color: #f5f5f7; }
+html[data-theme="dark"] .pd-rdone:hover { background: var(--green); border-color: var(--green); color: #fff; }
+html[data-theme="dark"] .pd-rdone.is-done { border-color: rgba(255, 255, 255, .12); color: #9a9a9f; }
+html[data-theme="dark"] .pd-rem-add { border-top-color: rgba(255, 255, 255, .10); }
+html[data-theme="dark"] .pd-compose { background: transparent; border-top-color: rgba(255, 255, 255, .10); }
+html[data-theme="dark"] .pd-compose-attach { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .12); color: #f5f5f7; }
+html[data-theme="dark"] .pd-compose-input { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .12); color: #f5f5f7; }
+html[data-theme="dark"] .pd-rail { background: transparent; border-color: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .pd-rail-item.is-active { background: rgba(94, 210, 115, .14); box-shadow: inset 2px 0 0 var(--green); }
+html[data-theme="dark"] .pd-rail-item:hover { background: rgba(255, 255, 255, .06); }
+/* home weather card keeps a soft green glow (like the auth hero) */
+html[data-theme="dark"] .home-weather-card {
+    background-color: #1c1c1e;
+    background-image: radial-gradient(ellipse at 85% 0%, rgba(94, 210, 115, .16), transparent 55%), linear-gradient(180deg, #212325, #1a1b1d);
+    border-color: rgba(255, 255, 255, .08);
+}
+html[data-theme="dark"] .home-season-card { background-color: #1c1c1e; border-color: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .home-hero {
+    background-color: #1c1c1e;
+    background-image: radial-gradient(ellipse at 88% 8%, rgba(94, 210, 115, .13), transparent 48%), linear-gradient(115deg, #232626 0%, #1a1b1d 58%, #151617 100%);
+    border-color: rgba(255, 255, 255, .09);
+}
+
+/* ---------------------------------------------------------------- dark polish v3: remaining light control surfaces */
+button.text-danger { background: transparent; border: 0; padding: 6px 8px; }
+button.text-danger:hover { text-decoration: underline; }
+html[data-theme="dark"] button.rd-action { background: #2c2c2e; border: 1px solid #38383a; color: #e5e5ea; }
+html[data-theme="dark"] button.rd-action:hover { background: #3a3a3c; color: #f5f5f7; }
+html[data-theme="dark"] button.text-danger { background: transparent; border-color: transparent; color: #ff8a80; }
+html[data-theme="dark"] .rd-action.rd-save.is-on { color: #5ed273; }
+html[data-theme="dark"] .pay-tag { background: var(--green); color: #fff; }
+html[data-theme="dark"] .home-stat-icon { background: rgba(94, 210, 115, .14); color: #8fe6a5; }
+html[data-theme="dark"] .home-map-caption { border-color: rgba(255, 255, 255, .16); color: #e5e5ea; }
+html[data-theme="dark"] .featured-label { background: rgba(224, 184, 74, .16); border-color: rgba(224, 184, 74, .3); color: #efd79a; }
+html[data-theme="dark"] .ignored { display: none; }
+html[data-theme="dark"] body:has(.app-sidebar) .dashboard-heading { border-bottom-color: #2c2c2e; }
+html[data-theme="dark"] .ig-drawer .agrea-language-switcher select { border-color: #38383a; background: #2c2c2e; color: #f5f5f7; }
+html[data-theme="dark"] .ig-stories { background: #1c1c1e; border-color: #2c2c2e; }
+html[data-theme="dark"] .ig-ring { background: #2c2c2e; }
+html[data-theme="dark"] .ig-feed .post-composer,
+html[data-theme="dark"] .ig-feed .post-card { border-color: #2c2c2e; }
+html[data-theme="dark"] .ig-feed .post-card:hover { border-color: #3a3a3c; }
+html[data-theme="dark"] .ig-feed .video-picker { border-color: #38383a; }
+html[data-theme="dark"] .ig-feed .post-category { border-color: #38383a; color: #e5e5ea; }
+html[data-theme="dark"] .agrea-language-switcher.in-sidebar select,
+html[data-theme="dark"] .agrea-language-switcher select { background: #2c2c2e; color: #f5f5f7; border-color: #38383a; }
+html[data-theme="dark"] .agrea-language-switcher.in-sidebar button,
+html[data-theme="dark"] .agrea-language-switcher button { background: var(--green); color: #fff; }
+html[data-theme="dark"] .agrea-language-switcher.floating { background: #1c1c1e; border-color: #38383a; }
+html[data-theme="dark"] .bot-msg.is-user .bot-avatar { background: var(--green); color: #fff; }
+html[data-theme="dark"] .bot-conv-list li.is-active { background: rgba(94, 210, 115, .12); border-color: rgba(94, 210, 115, .35); }
+
+html[data-theme="dark"] .text-danger { background: transparent !important; border-color: transparent !important; color: #ff8a80; }
