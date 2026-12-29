@@ -346,7 +346,41 @@ function agrea_ai_analyze_demo(string $imagePath, string $crop, string $notes): 
 
     $seedSource = (string)@file_get_contents($imagePath) . "|" . $lower($crop) . "|" . $lower($notes);
     $seed = (int)hexdec(substr(sha1($seedSource), 0, 8));
-    $choice = $knowledge[$seed % count($knowledge)];
+
+    // Match the crop and the notes against the library first (a word in the
+    // disease name is worth more than the crop) so the demo answer stays
+    // plausible; ties are resolved by the image seed.
+    $terms = array_values(array_filter(
+        preg_split('/[^a-z0-9]+/', $lower($crop . " " . $notes)) ?: [],
+        static function (string $term): bool {
+            return strlen($term) >= 4;
+        }
+    ));
+    $best = -1;
+    $group = [];
+    if ($terms) {
+        foreach ($knowledge as $entry) {
+            $disease = $lower((string)($entry["disease"] ?? ""));
+            $cropHay = $lower((string)($entry["crop"] ?? "") . " " . (string)($entry["type"] ?? ""));
+            $score = 0;
+            foreach ($terms as $term) {
+                if (strpos($disease, $term) !== false) {
+                    $score += 3;
+                }
+                if (strpos($cropHay, $term) !== false) {
+                    $score += 1;
+                }
+            }
+            if ($score > $best) {
+                $best = $score;
+                $group = [$entry];
+            } elseif ($score === $best && $score > 0) {
+                $group[] = $entry;
+            }
+        }
+    }
+    $pool = $group ?: $knowledge;
+    $choice = $pool[$seed % count($pool)];
 
     return [
         "provider" => "demo",
